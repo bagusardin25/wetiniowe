@@ -23,7 +23,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 3. On **Rent & reliefs**, see rent and work costs already found in the money that went out. Untick anything that isn't right.
 4. Read the tax receipt: inflow vs income, 2026 tax, **Old law (PITA) vs 2026 law (NTA 2025)** comparison, what to set aside each month until 31 March, when your tax-free ₦800k ran out, what the "every transfer is taxed" myth would have cost, and a printable **Self-Assessment Computation Sheet**.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
-6. To run it locally: `npm install && npm run verify` (lint, typecheck, 723 unit tests, production build).
+6. To run it locally: `npm install && npm run verify` (lint, typecheck, 748 unit tests, production build).
 
 ## Screenshots
 
@@ -90,7 +90,10 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 - A live-preview shareable card PNG (with optional amount hiding), a WhatsApp message, a calendar reminder for 31 March 2027, a "tax pack" CSV with every line and its reason, and figures ready to copy into your State IRS form.
 
 **Easy to use**
-- Full English and Nigerian Pidgin toggle across every screen, including `/privacy` and the computation sheet (486 tested UI strings).
+- Full English and Nigerian Pidgin toggle across every screen, including `/privacy`, upload errors and the AI's own explanations (505 tested UI strings). The computation sheet stays in formal English for the tax office.
+- On a phone the receipt starts with the answer (tax for 2026, file by 31 March, what to do); the timeline, what-if and old-vs-new law fold into "More about your year".
+- Every receipt says who sorted the lines: the rules, the AI or you.
+- Installable: "Add to Home screen" gives it its own icon (no service worker, so nobody is ever shown an old version).
 - Your sorting survives a refresh, and is kept on the device only if you ask.
 - Respects reduced-motion settings.
 
