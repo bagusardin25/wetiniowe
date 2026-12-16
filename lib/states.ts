@@ -1,15 +1,30 @@
 import type { StateCode } from "./types";
 
 // Individuals file with the revenue service of the state where they live (36 states + FCT).
-// Names are checked for the states with a sample or a common abbreviation; for the rest
-// the app says "the <State> State revenue service" rather than guess an agency's exact title.
-const VERIFIED: Record<string, string> = {
-  KW: "Kwara State Internal Revenue Service (KW-IRS)",
-  LA: "Lagos State Internal Revenue Service (LIRS)",
-  FC: "FCT Internal Revenue Service (FCT-IRS)",
-  OY: "Oyo State Internal Revenue Service",
-  OG: "Ogun State Internal Revenue Service",
-  RI: "Rivers State Internal Revenue Service",
+// Names and official e-filing portals are listed only where verified against official sources;
+// for the rest the app says "the <State> State revenue service" rather than guess a title or URL.
+// Portal links were opened on 17 Dec 2026; a state whose site did not load keeps its name, no link.
+interface VerifiedIRS {
+  irs: string;
+  portalName?: string;
+  portalUrl?: string;
+}
+
+const VERIFIED: Partial<Record<StateCode, VerifiedIRS>> = {
+  LA: { irs: "Lagos State Internal Revenue Service (LIRS)", portalName: "LIRS eTax", portalUrl: "https://etax.lirs.net" },
+  FC: { irs: "FCT Internal Revenue Service (FCT-IRS)", portalName: "FCT-IRS Portal", portalUrl: "https://fctirs.gov.ng" },
+  KW: { irs: "Kwara State Internal Revenue Service (KW-IRS)", portalName: "KW-IRS Self Service", portalUrl: "https://selfservice.kwirs.com" },
+  RI: { irs: "Rivers State Internal Revenue Service (RIRS)", portalName: "RIVTAMIS", portalUrl: "https://rivtamis.riversbirs.gov.ng" },
+  OY: { irs: "Oyo State Internal Revenue Service (OYSIRS)", portalName: "OYSIRS Self-Service", portalUrl: "https://selfservice.oyostatebir.com" },
+  OG: { irs: "Ogun State Internal Revenue Service (OGIRS)", portalName: "OGIRS Portal", portalUrl: "https://ogirs.ogunstate.gov.ng" },
+  KD: { irs: "Kaduna State Internal Revenue Service (KADIRS)", portalName: "KADIRS Portal", portalUrl: "https://kadirs.kdsg.gov.ng" },
+  KN: { irs: "Kano State Internal Revenue Service (KIRS)" },
+  EN: { irs: "Enugu State Internal Revenue Service (ESIRS)", portalName: "ESIRS Portal", portalUrl: "https://irs.en.gov.ng" },
+  ED: { irs: "Edo State Internal Revenue Service (EIRS)", portalName: "EIRS ERAS", portalUrl: "https://eirs.gov.ng" },
+  DE: { irs: "Delta State Internal Revenue Service (DSIRS)", portalName: "DSIRS Portal", portalUrl: "https://deltairs.com" },
+  AN: { irs: "Anambra State Internal Revenue Service (AiRS)", portalName: "AiRS Portal", portalUrl: "https://airs.an.gov.ng" },
+  AK: { irs: "Akwa Ibom State Internal Revenue Service (AKIRS)", portalName: "AKIRS Portal", portalUrl: "https://akirs.ak.gov.ng" },
+  ON: { irs: "Ondo State Internal Revenue Service (ODIRS)" },
 };
 
 const NAMES: [StateCode, string][] = [
@@ -21,12 +36,24 @@ const NAMES: [StateCode, string][] = [
   ["OY", "Oyo"], ["PL", "Plateau"], ["RI", "Rivers"], ["SO", "Sokoto"], ["TA", "Taraba"], ["YO", "Yobe"], ["ZA", "Zamfara"],
 ];
 
-export const STATES: { code: StateCode; name: string; irs: string }[] = NAMES.map(([code, name]) => ({
-  code,
-  name,
-  irs: VERIFIED[code] ?? `the ${name} State revenue service`,
-}));
+export interface StateInfo {
+  code: StateCode;
+  name: string;
+  irs: string;
+  portalName?: string;
+  portalUrl?: string;
+}
 
-export function stateInfo(code: StateCode) {
+export const STATES: StateInfo[] = NAMES.map(([code, name]) => {
+  const v = VERIFIED[code];
+  return {
+    code,
+    name,
+    irs: v?.irs ?? `the ${name} State revenue service`,
+    ...(v?.portalUrl ? { portalName: v.portalName, portalUrl: v.portalUrl } : {}),
+  };
+});
+
+export function stateInfo(code: StateCode): StateInfo {
   return STATES.find((s) => s.code === code) ?? STATES.find((s) => s.code === "LA")!;
 }
