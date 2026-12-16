@@ -1,0 +1,557 @@
+{
+  "date": "2026-12-16T13:39:26.918Z",
+  "endpoint": "http://localhost:3210/api/classify",
+  "model": "claude-haiku-5-5",
+  "runs": 3,
+  "files": [
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "kind": "csv",
+      "credits": 47,
+      "debits": 10,
+      "warnings": [
+        "We kept the 47 inflows from 2026 and set aside 2 from other years."
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "kind": "csv",
+      "credits": 30,
+      "debits": 8,
+      "warnings": []
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "kind": "xlsx",
+      "credits": 30,
+      "debits": 8,
+      "warnings": []
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "kind": "pdf",
+      "credits": 24,
+      "debits": 6,
+      "method": "header",
+      "warnings": []
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "kind": "pdf",
+      "credits": 26,
+      "debits": 4,
+      "method": "header",
+      "warnings": []
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "kind": "alerts",
+      "credits": 15,
+      "debits": 3,
+      "warnings": []
+    }
+  ],
+  "lines": 172,
+  "judged": 172,
+  "unjudged": [],
+  "rules": {
+    "decided": 126,
+    "correct": 126,
+    "precision": "100.0%",
+    "leftForAi": 46
+  },
+  "ai": {
+    "linesPerRun": 46,
+    "correctPerRun": [
+      46,
+      46,
+      46
+    ],
+    "accuracyMean": "100.0%",
+    "consistentAcrossRuns": "46/46",
+    "latencyMsMean": 3309,
+    "latencyMsMax": 5793
+  },
+  "endToEnd": {
+    "correctPerRun": [
+      172,
+      172,
+      172
+    ],
+    "accuracyMean": "100.0%",
+    "moneyWeightedMean": "100.0%",
+    "missedIncomePerRun": [
+      0,
+      0,
+      0
+    ],
+    "falseIncomePerRun": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mistakes": [],
+  "aiDecisions": [
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "NIP/GTB/TUNDE/LANDING PAGE FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "NIP/ZENITH/BELLO AISHA/LOGO WORK",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "NIP/ACCESS/TUNDE BAKARE/BACKEND FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF/SEUN/PITCH DECK POLISH",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF FROM IBRAHIM MUSA",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "NIP/GTB/FUNKE/WEBSITE BALANCE",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF FROM OKONKWO EMEKA",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF/CHISOM/RETURN YOUR MONEY",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF/OLA/THANKS FOR THE FLYER",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "TRF/EMEKA/PAYBACK WHAT I OWE YOU",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-freelancer-2026.csv",
+      "narration": "NIP/UBA/YINKA/MOBILE APP SCREEN",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "TRF/DAMI/THANKS FOR CV EDIT",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "TRF/KEMI/RETURN YOUR TRANSPORT",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "NIP/GTB/BOLA/POWERPOINT SLIDES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "TRF/FOLA/PAYBACK BORROWED CASH",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "TRF FROM CHUKA OBI",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "NIP/ZENITH/TOBI/POSTER EDIT",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "NIP/ACCESS/YUSUF/RESUME & PORTFOLIO",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-access-under-800k-2026.csv",
+      "narration": "TRF/MARIAM/THANKS FOR PROOFREADING",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "FUNKE ADELAKUN — Makeup shoot",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "BEAUTYHAUS VENTURES — Gift",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "OLA OGUNLEYE — Thanks for reel edit",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "CHINEDU OKAFOR — Payback what I owe you",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "TOBI BALOGUN — Voiceover clip",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "ADA OBI — Transfer",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "KEMI LAWAL — Thanks for thumbnail pack",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-kuda-creator-2026.xlsx",
+      "narration": "EMEKA NWOSU — Transfer",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "narration": "NIP/GTB/TUNDE/LANDING PAGE FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "narration": "NIP/ZENITH/BELLO AISHA/LOGO WORK",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "narration": "NIP/ACCESS/TUNDE BAKARE/BACKEND FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-gtbank-statement-2026.pdf",
+      "narration": "TRF/SEUN/PITCH DECK POLISH",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "narration": "NIP/ACCESS/TUNDE BAKARE/BACKEND FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "narration": "TRF FROM NWOSU KELECHI",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "narration": "TRF/OLA/THANKS FOR THE FLYER",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-statement-2026.pdf",
+      "narration": "TRF/EMEKA/PAYBACK WHAT I OWE YOU",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "NIP/ZENITH/BELLO AISHA/LOGO WORK",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "NIP/ACCESS/TUNDE BAKARE/BACKEND FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "NIP/GTB/FUNKE/WEBSITE BALANCE",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "TRF/CHISOM/RETURN YOUR MONEY",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "TRF/OLA/THANKS FOR THE FLYER",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "TRF/EMEKA/PAYBACK WHAT I OWE YOU",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "demo-opay-alerts-2026.txt",
+      "narration": "IBRAHIM MUSA",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    }
+  ]
+}

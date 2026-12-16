@@ -1,0 +1,217 @@
+{
+  "title": "Held-out narrations v2 (fresh, after fixes): rules + Claude Haiku 5.5",
+  "date": "2026-12-16T13:38:43.202Z",
+  "runs": 3,
+  "rules": {
+    "lines": 1,
+    "correctPerRun": [
+      1,
+      1,
+      1
+    ]
+  },
+  "ai": {
+    "lines": 14,
+    "correctPerRun": [
+      13,
+      13,
+      13
+    ],
+    "consistent": 14,
+    "latencyMsMean": 8450
+  },
+  "endToEnd": {
+    "lines": 15,
+    "correctPerRun": [
+      14,
+      14,
+      14
+    ],
+    "strictPerRun": [
+      14,
+      14,
+      14
+    ]
+  },
+  "rows": [
+    {
+      "narration": "TRF/HALIMA/3 CRATES OF EGGS",
+      "expected": "income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "NIP/OPAY/FAVOUR",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF FROM GIFT OKORO",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/PRECIOUS/AGBADA SEWING",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/MERCY/1 CARTON INDOMIE",
+      "expected": "income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/GOODNESS/FOR UPKEEP",
+      "expected": "not_income",
+      "alsoOk": [],
+      "decidedBy": "rules",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "MOB/KAYODE/MAKE YOU TAKE AM BUY CREDIT",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/IKE/OUR GROUP ASSIGNMENT PRINTING",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/SOLA/BAL 4 BRANDING WORK",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "NIP/GTB/PATIENCE ANYA",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/YEMI/5 YARDS LACE",
+      "expected": "income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/BIODUN/SORRY ABOUT YOUR LOSS",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/CHINEDU/DRIVING LESSON 4 SESSIONS",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/TEMI/MY HALF OF THE UBER",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "NIP/ZENITH/KINGSLEY/BACKDROP PHOTOS EVENT",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    }
+  ]
+}
