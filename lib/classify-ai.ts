@@ -20,6 +20,7 @@ export const REASONS = [
   "loan",
   "ajo_payout",
   "gift_label_on_business",
+  "sales",
   "unknown",
 ] as const satisfies readonly Reason[];
 
@@ -49,6 +50,8 @@ For each line decide whether the money is income for tax purposes:
 Two things to watch:
 - Many Nigerian first names are also English words: Blessing, Favour, Gift, Peace, Precious, Mercy, Goodness, Godswill, Patience, Faith. When such a word sits where the sender's name goes ("NIP/KUDA/BLESSING", "TRF FROM GIFT OKORO"), it is a name, not a description.
 - A narration that names goods or quantities ("2 BAGS OF RICE", "3 CRATES OF EGGS", "1 CARTON INDOMIE", "5 YARDS LACE") is usually payment for goods the user sold: income. Only call money support when the narration says so (upkeep, assist, help, for food, for transport).
+
+Personal names, account and phone numbers are replaced before you see them: "[NAME]", "[acct]", "[phone]". "[NAME]" only hides who sent it; judge by the rest. "NIP/GTB/[NAME]/POWERPOINT SLIDES", "[NAME] — Thanks for thumbnail pack" or "TRF/[NAME]/RESUME & PORTFOLIO" name work the user did: income. Only when nothing but the name is there ("TRF FROM [NAME]", "[NAME] — Transfer") is it "unsure". Use reason "sales" for goods sold or POS takings.
 
 Pick the closest reason from the allowed list ("unknown" when unsure). Confidence is between 0 and 1. The explanation is one short, friendly sentence in plain English (a light Nigerian touch is fine), under 25 words, telling the user why. Never ask for or repeat account numbers. Return exactly one result per input id and nothing else.`;
 

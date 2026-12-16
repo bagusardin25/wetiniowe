@@ -30,6 +30,13 @@ const RULES: Rule[] = [
     explanation: "An ajo payout returns what you contributed. It isn't income.",
   },
   {
+    // Selling crypto pays out the whole sale, but only the gain over what you paid is income.
+    reason: "crypto_sale",
+    category: "unsure",
+    test: /\b(BINANCE|USDT|USDC|BUSD|BTC|BITCOIN|ETHEREUM|BYBIT|KUCOIN|OKX|BITGET|ROQQU|QUIDAX|LUNO|BUSHA|YELLOW ?CARD|BREET|REMITANO|NOONES|PAXFUL|CRYPTO)\b/,
+    explanation: "Looks like a crypto sale. Tax is on your gain, not the whole sale: mark it income, then add what you paid for the crypto on the next screen.",
+  },
+  {
     reason: "self_transfer",
     category: "not_income",
     test: /\b(OWN ACC(OUN)?T|SELF( ?TRANSFER)?|SAVINGS? (WITHDRAWAL|TRF|TRANSFER)|PIGGYVEST|SAFELOCK|FLEX (NAIRA|DOLLAR)|COWRYWISE|OWEALTH|SAFEBOX|KUDA SAVE|TARGET SAVINGS|SPEND ?(?:AND|&) ?SAVE|FIXED DEPOSIT|WALLET TO BANK|INTERNAL (TRF|TRANSFER)|MOVE(D)? FROM MY|FROM MY (OPAY|KUDA|GTB|ACCESS|ZENITH|MONIEPOINT|PALMPAY|UBA|FIRST ?BANK))\b/,
@@ -44,14 +51,20 @@ const RULES: Rule[] = [
   {
     reason: "salary",
     category: "income",
-    test: /\b(SALARY|SAL\b|PAYROLL|WAGES?|STIPEND|ALLOWANCE)\b/,
+    test: /\b(SALARY|SAL\b|PAYROLL|WAGES?|STIPEND|ALLOWANCE|BONUS|13TH MONTH)\b/,
     explanation: "Salary or allowance from work is employment income.",
   },
   {
     reason: "creator_payout",
     category: "income",
-    test: /\b(BRAND DEAL|CAMPAIGN|SPONSORED|SPONSORSHIP|INFLUENC|TIKTOK|YOUTUBE|ADSENSE|SELAR|GUMROAD|SUBSTACK|PATREON|LEMON ?SQUEEZY|(?:CHOWDECK|BOLT|UBER|GLOVO|INDRIVE)\s*(?:BV|NIGERIA|OPERATIONS|DRIVER|RIDER|PAYOUT|EARNINGS|WEEKLY)|PAYSTACK|FLUTTERWAVE|SETTLEMENT|MONIEPOINT POS)\b/,
-    explanation: "Payouts from creator platforms, gigs or card settlements are earnings.",
+    test: /\b(BRAND DEAL|CAMPAIGN|SPONSORED|SPONSORSHIP|INFLUENC|TIKTOK|YOUTUBE|ADSENSE|SELAR|GUMROAD|SUBSTACK|PATREON|LEMON ?SQUEEZY|(?:CHOWDECK|BOLT|UBER|GLOVO|INDRIVE)\s*(?:BV|NIGERIA|OPERATIONS|DRIVER|RIDER|PAYOUT|EARNINGS|WEEKLY))\b/,
+    explanation: "Payouts from creator platforms or gigs are earnings.",
+  },
+  {
+    reason: "sales",
+    category: "income",
+    test: /\b(POS|SETTLEMENT|PAYSTACK|FLUTTERWAVE|MONIEPOINT POS|TERMINAL|MERCHANT|SALES?)\b/,
+    explanation: "Money from sales or POS takings is turnover. Tax is on profit, so add what you paid suppliers as business costs.",
   },
   {
     reason: "client_payment",
@@ -66,6 +79,32 @@ const RULES: Rule[] = [
     explanation: "Family support or a personal gift is generally not income: tax is on what you earn, not on money moving.",
   },
 ];
+
+// Words in common Nigerian narrations that are not names: banks, wallets, platforms,
+// transfer jargon, months, and every word the rules above look for. Used to keep
+// these when people's names are masked before a narration goes to the AI.
+const COMMON = `
+FROM TO BY FOR OF THE AND MY YOUR OUR AT ON IN WITH BEING PAYMENT PAYMENTS PAY PAID TRANSFER TRF TRSF NIP MOB WEB USSD CR DR CREDIT DEBIT
+REF NARRATION INWARD OUTWARD INSTANT INTERBANK ACCOUNT ACCT BAL BALANCE AMOUNT AMT DESC VIA FEE FEES CHARGE CHARGES VAT LEVY STAMP DUTY EMT
+GTB GTBANK GTCO GUARANTY ZENITH ACCESS UBA FIRST FIRSTBANK FBN BANK WEMA ALAT FCMB STERLING FIDELITY STANBIC IBTC UNION ECOBANK POLARIS
+KEYSTONE JAIZ PROVIDUS GLOBUS TITAN SUNTRUST HERITAGE UNITY OPAY KUDA MONIEPOINT PALMPAY CARBON VFD RUBIES MINT SPARKLE PAGA CHIPPER
+GREY PAYONEER UPWORK FIVERR DEEL WISE PAYPAL STRIPE RAENEST GEEGPAY CLEVA LEMFI EVA ELEVATE NATIVE TEAMS
+THANKS THANK YOU BALANCE WORK JOB GIG ORDER ORDERS SALES SOLD GOODS ITEMS BAGS BAG CRATES CARTON CARTONS YARDS RICE EGGS LOGO FLYER WEBSITE
+APP FIX BUG SHOOT PHOTO VIDEO EDIT HAIR CAKE TUTOR LESSON CLASS MAKEUP BACKEND FRONTEND DESIGN DESIGNS DEVELOPMENT CONSULTING MENU CANTEEN
+PITCH DECK DECKS DELIVERY DELIVERED PRINTING ASSIGNMENT GROUP OUR XMAS CHRISTMAS SALAH EID EASTER BIRTHDAY HBD CONGRATS BABY SORRY BORROW
+BORROWED PAYBACK OWE OWED WHAT BACK RETURN RETURNING MONEY CASH DEPOSIT WITHDRAWAL WITHDRAW SAVINGS SAVE OWN SELF TRANSFER WALLET TOP UP TOPUP
+JAN JANUARY FEB FEBRUARY MAR MARCH APR APRIL MAY JUN JUNE JUL JULY AUG AUGUST SEP SEPT SEPTEMBER OCT OCTOBER NOV NOVEMBER DEC DECEMBER
+MONTH MONTHLY WEEK WEEKLY YEAR ANNUAL QUARTER INV INVOICE RECEIPT PART FULL HALF FINAL FIRST SECOND THIRD MORE EXTRA SUPPORT HELP ASSIST
+`;
+
+export const KNOWN_WORDS: ReadonlySet<string> = new Set([
+  ...COMMON.split(/\s+/).filter(Boolean),
+  ...[BUSINESS, ...RULES_SOURCE()].flatMap((re) => re.source.match(/[A-Z]{2,}/g) ?? []),
+]);
+
+function RULES_SOURCE(): RegExp[] {
+  return RULES.map((r) => r.test);
+}
 
 /** Label one inflow with the rules. Unmatched lines become "unsure". */
 export function classifyByRules(t: Txn): ClassifiedTxn {
@@ -126,12 +165,16 @@ export function classifyAll(txns: Txn[]): ClassifiedTxn[] {
   return txns.map(classifyByRules);
 }
 
-/** Lines that repeat every month ("PAYONEER PAYOUT 0123…", "INV-102") share one key. */
+const MONTH_WORDS = /\b(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)\b/g;
+
+/** Lines that repeat every month ("PAYONEER PAYOUT 0123…", "INV-102", "SALARY MARCH") share one key. */
 export function similarKey(narration: string): string {
   return narration
     .toUpperCase()
     .replace(/\d+/g, "#")
     .replace(/[^A-Z#]+/g, " ")
+    .replace(MONTH_WORDS, " ")
+    .replace(/(#\s*)+/g, "# ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -200,5 +243,7 @@ export const REASON_LABEL: Record<Reason, string> = {
   loan: "Loan",
   ajo_payout: "Ajo / thrift payout",
   gift_label_on_business: "\"Gift\" from a business",
+  sales: "Sales / POS takings",
+  crypto_sale: "Crypto sale",
   unknown: "Not sure yet",
 };
