@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { classifyByRules, groupBySender, similarKey, totalsOf } from "./classify";
+import { redactNarration } from "./redact";
+
+const t = (narration: string, amount = 100_000) => classifyByRules({ id: "x", date: "2026-01-01", narration, amount });
+
+describe("classifyByRules", () => {
+  it.each([
+    ["PAYONEER/UPWORK PAYOUT", "income", "platform_payout"],
+    ["GREY USD CONVERSION - SALARY", "income", "platform_payout"],
+    ["TRF FROM ACME LTD PAYMENT FOR LOGO", "income", "client_payment"],
+    ["TRF FROM MUMMY UPKEEP", "not_income", "family_support"],
+    ["TRF FROM MY OPAY TO GTB", "not_income", "self_transfer"],
+    ["PIGGYVEST WITHDRAWAL", "not_income", "self_transfer"],
+    ["SAFELOCK MATURITY TO GTB", "not_income", "self_transfer"],
+    ["ELEVATE PAY USD PAYOUT", "income", "platform_payout"],
+    ["GUMROAD DIGITAL PRODUCT PAYOUT", "income", "creator_payout"],
+    ["REVERSAL OF FAILED TRF", "not_income", "refund_reversal"],
+    ["FAIRMONEY LOAN DISBURSEMENT", "not_income", "loan"],
+    ["AJO CONTRIBUTION PAYOUT", "not_income", "ajo_payout"],
+    ["TRF FROM IBRAHIM MUSA", "unsure", "unknown"],
+  ])("%s → %s", (narration, category, reason) => {
+    const r = t(narration);
+    expect(r.category).toBe(category);
+    expect(r.reason).toBe(reason);
+  });
+
+  it("does not let a business hide a payment behind the word 'gift'", () => {
+    const r = t("GIFT FROM BEAUTYHAUS VENTURES");
+    expect(r.category).toBe("unsure");
+    expect(r.reason).toBe("gift_label_on_business");
+  });
+});
+
+describe("similarKey / groupBySender", () => {
+  it("groups monthly lines that only differ by numbers", () => {
+    expect(similarKey("TRF FROM ACME LTD INV-102")).toBe(similarKey("TRF FROM ACME LTD INV-104"));
+    expect(similarKey("PAYONEER PAYOUT TO GTB 0123456789")).toBe("PAYONEER PAYOUT TO GTB #");
+  });
+
+  it("sorts unsure groups first, then by total", () => {
+    const g = groupBySender([t("PAYONEER 1", 900), t("PAYONEER 2", 800), t("TRF FROM ADA", 50), t("UPKEEP FROM MUM", 100)]);
+    expect(g.map((x) => x.label)).toEqual(["TRF FROM ADA", "PAYONEER", "UPKEEP FROM MUM"]);
+    expect(g[1]).toMatchObject({ total: 1700, category: "income" });
+  });
+});
+
+describe("totalsOf", () => {
+  it("splits inflow into income, not income and unsure", () => {
+    const tot = totalsOf([t("PAYONEER", 500), t("UPKEEP FROM MUM", 200), t("TRF FROM ADA", 100)]);
+    expect(tot).toMatchObject({ inflow: 800, income: 500, notIncome: 200, unsure: 100 });
+  });
+});
+
+describe("redactNarration", () => {
+  it("removes account numbers, masked accounts, phone numbers, and bank refs without breaking normal words", () => {
+    expect(redactNarration("PAYOUT TO GTB 0123456789 CALL 08031234567")).toBe("PAYOUT TO GTB [acct] CALL [phone]");
+    expect(redactNarration("ACCT 01******89 +234-803-123-4567 NIP20260314009911 COMMUNICATIONS")).toBe(
+      "ACCT [acct] [phone] [ref] COMMUNICATIONS",
+    );
+  });
+});
