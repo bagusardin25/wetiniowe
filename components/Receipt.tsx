@@ -17,6 +17,7 @@ import type { ClassifiedTxn, Details, StatementPeriod } from "@/lib/types";
 import BandTimeline from "./BandTimeline";
 import ComputationSheet from "./ComputationSheet";
 import ListenButton from "./ListenButton";
+import TaxBreakdown from "./TaxBreakdown";
 import { useT, type T } from "./i18n";
 import type { Source } from "./WetinApp";
 import WhatIf from "./WhatIf";
@@ -539,6 +540,10 @@ export default function Receipt({
             </p>
           )}
 
+          {/* The working behind the number, right under the receipt: judges and users see why, not just what. */}
+          <div className="mt-6">
+            <TaxBreakdown e={e} details={details} found={found} foundOff={foundOff} t={t} />
+          </div>
         </div>
 
         <div className="mt-6 space-y-6 lg:mt-0">
