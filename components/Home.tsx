@@ -10,6 +10,7 @@ import { clearSession, savedSessionSnapshot, subscribeSession, type SavedSession
 import type { Details, ParseResult } from "@/lib/types";
 import { LangToggle, useT } from "./i18n";
 import Myths from "./Myths";
+import { Reveal, stagger } from "./Reveal";
 import StampDemo from "./StampDemo";
 import type { Source } from "./WetinApp";
 import { Button, SampleTag } from "./ui";
@@ -88,8 +89,8 @@ export default function Home({
   const { t } = useT();
 
   return (
-    <div className="animate-rise">
-      <header className="flex items-center justify-between gap-3 py-5">
+    <div>
+      <header className="drop-in flex items-center justify-between gap-3 py-5">
         <div className="flex items-center gap-2">
           <span className="grid size-9 place-items-center rounded-lg bg-ink text-receipt">
             <ReceiptText className="size-5" aria-hidden />
@@ -112,8 +113,12 @@ export default function Home({
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-x-14 lg:gap-y-10 lg:pt-6">
       <section className="pt-4 lg:col-start-1 lg:row-start-1 lg:pt-0">
-        {saved && <ResumeBanner saved={saved} onResume={onResume} />}
-        <p className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-marker px-3 py-1 text-sm font-semibold">
+        {saved && (
+          <div className="enter" style={stagger(0, 40)}>
+            <ResumeBanner saved={saved} onResume={onResume} />
+          </div>
+        )}
+        <p className="enter inline-flex items-center gap-2 rounded-full border-2 border-ink bg-marker px-3 py-1 text-sm font-semibold" style={stagger(0, 90)}>
           <CalendarClock className="size-4" aria-hidden />
           {days === null ? (
             t("File your 2026 tax by 31 March 2027")
@@ -125,12 +130,23 @@ export default function Home({
           )}
         </p>
         <h1 className="mt-5 font-display text-[2.7rem] leading-[0.98] font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
-          Your inflow no be your{" "}
-          <span className="marker marker-draw" style={{ "--delay": "160ms" } as CSSProperties}>
-            income.
+          {/* Word by word, then the highlighter swipes under "income." */}
+          {["Your", "inflow", "no", "be", "your"].map((w, i) => (
+            <span key={i}>
+              <span className="word">
+                <span style={stagger(i, 120)}>{w}</span>
+              </span>{" "}
+            </span>
+          ))}
+          <span className="word">
+            <span style={stagger(5, 120)}>
+              <span className="marker marker-draw" style={{ "--delay": "720ms" } as CSSProperties}>
+                income.
+              </span>
+            </span>
           </span>
         </h1>
-        <p className="mt-4 text-lg leading-relaxed text-ink-2">
+        <p className="enter mt-4 text-lg leading-relaxed text-ink-2" style={stagger(0, 560)}>
           {t(
             "Since January, people dey fear say every transfer go get tax. It won't. Drop your bank statement and see which money Nigeria's new tax law actually counts, and what you owe for 2026.",
           )}
@@ -140,8 +156,8 @@ export default function Home({
             ["1 Jan 2026", "new tax law in force"],
             ["₦800,000", "first slice taxed at 0%"],
             ["31 Mar 2027", "first returns due"],
-          ].map(([v, k]) => (
-            <div key={k} className="rounded-xl border-2 border-ink/10 bg-receipt px-2 py-3">
+          ].map(([v, k], i) => (
+            <div key={k} className="enter rounded-xl border-2 border-ink/10 bg-receipt px-2 py-3" style={stagger(i, 660, 80)}>
               <dt className="sr-only">{t(k)}</dt>
               <dd className="font-mono text-sm font-bold sm:text-base">{v}</dd>
               <dd className="mt-0.5 text-xs leading-snug text-ink-3">{t(k)}</dd>
@@ -150,22 +166,22 @@ export default function Home({
         </dl>
       </section>
 
-      <div className="order-3 lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
+      <Reveal base={240} className="order-3 lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
         <StampDemo />
-      </div>
+      </Reveal>
 
       <section aria-labelledby="try" className="space-y-3 lg:col-start-1 lg:row-start-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="enter flex flex-wrap items-center justify-between gap-2" style={stagger(0, 760)}>
           <h2 id="try" className="font-display text-lg font-bold whitespace-nowrap">
             {t("Try a sample statement")}
           </h2>
           <SampleTag>{t("Fictional people")}</SampleTag>
         </div>
         <ul className="space-y-3">
-          {PERSONAS.map((p) => {
+          {PERSONAS.map((p, i) => {
             const totals = totalsOf(classifyAll(p.txns));
             return (
-              <li key={p.id}>
+              <li key={p.id} className="enter" style={stagger(i, 840, 90)}>
                 <button
                   type="button"
                   onClick={() => onSample(personaParse(p), { kind: "sample", persona: p }, p.details)}
@@ -183,14 +199,17 @@ export default function Home({
                       {t("{amount} came in · {n} inflows", { amount: nairaShort(totals.inflow), n: p.txns.length })}
                     </span>
                   </span>
-                  <ArrowRight className="size-5 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden />
+                  <ArrowRight
+                    className={`size-5 shrink-0 transition-transform group-hover:translate-x-1 ${i === 0 ? "nudge" : ""}`}
+                    aria-hidden
+                  />
                 </button>
               </li>
             );
           })}
         </ul>
 
-        <div className="pt-2">
+        <div className="enter pt-2" style={stagger(0, 1120)}>
           <Button variant="secondary" className="w-full" onClick={onOwn}>
             <FileUp className="size-5" aria-hidden />
             {t("Use my own statement")}
@@ -214,29 +233,33 @@ export default function Home({
       </div>
 
       <section aria-labelledby="how" className="mt-12">
-        <h2 id="how" className="scroll-mt-6 font-display text-2xl font-bold">
-          {t("How e dey work")}
-        </h2>
+        <Reveal>
+          <h2 id="how" className="scroll-mt-6 font-display text-2xl font-bold">
+            {t("How e dey work")}
+          </h2>
+        </Reveal>
         <ol className="mt-4 grid gap-3 lg:grid-cols-3">
           {[
             ["Add your statements", "Upload the PDF, Excel or CSV statement from each bank app, or paste your alerts. Transfers between your own accounts are matched."],
             ["Sort what came in", "Rules stamp each inflow as income or not income; AI suggests the unclear ones. Tap to change any stamp."],
             ["Get your tax receipt", "Rent, pension and work costs are found in your money out. 2026 bands applied, plus what to set aside and how to file."],
           ].map(([title, body], i) => (
-            <li key={title} className="flex gap-4 rounded-2xl border-2 border-ink/10 bg-receipt p-4">
-              <span className="font-mono text-2xl font-bold text-naira">{String(i + 1).padStart(2, "0")}</span>
+            <Reveal as="li" key={title} i={i} base={80} className="flex gap-4 rounded-2xl border-2 border-ink/10 bg-receipt p-4">
+              <span className="stamp-in inline-block font-mono text-2xl font-bold text-naira" style={{ "--delay": `${300 + i * 120}ms` } as CSSProperties}>
+                {String(i + 1).padStart(2, "0")}
+              </span>
               <span>
                 <span className="block font-semibold">{t(title)}</span>
                 <span className="block text-ink-2">{t(body)}</span>
               </span>
-            </li>
+            </Reveal>
           ))}
         </ol>
       </section>
 
       <Myths />
 
-      <footer className="mt-14 border-t-2 border-dashed border-line pt-8 pb-4 text-sm text-ink-3">
+      <Reveal as="footer" className="mt-14 border-t-2 border-dashed border-line pt-8 pb-4 text-sm text-ink-3">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-md space-y-2">
             <p className="flex items-center gap-2 font-display text-base font-extrabold text-ink">
@@ -265,7 +288,7 @@ export default function Home({
           </ul>
         </div>
         <p className="mt-6 font-mono text-xs uppercase tracking-wider">Built for Zura Hack: Beta Edition</p>
-      </footer>
+      </Reveal>
     </div>
   );
 }
