@@ -1,42 +1,86 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { accountLabel, applyOwnTransfers, matchOwnTransfers, sameStatement, tagAccount, type Account, type OwnTransfer } from "@/lib/accounts";
 import { suggestLabels } from "@/lib/api";
 import { classifyAll } from "@/lib/classify";
-import type { Persona } from "@/lib/samples";
+import { DEFAULT_DETAILS } from "@/lib/defaults";
+import { periodOf } from "@/lib/parse";
+import { applyFound, detectReliefs } from "@/lib/reliefs";
+import { getPersona, type Persona } from "@/lib/samples";
+import { clearSession, saveSession, type SavedSession, type SavedSource } from "@/lib/session";
 import type { Category, ClassifiedTxn, Details, ParseResult, StatementPeriod } from "@/lib/types";
 import AddStatement from "./AddStatement";
 import DetailsForm from "./DetailsForm";
 import Home from "./Home";
+import { useHtmlLang } from "./i18n";
 import Receipt from "./Receipt";
 import SortView from "./SortView";
+
+export { DEFAULT_DETAILS };
 
 export type Step = "home" | "add" | "sort" | "details" | "receipt";
 /** `sample` marks one of the fictional statement files from public/samples/. */
 export type Source = { kind: "sample"; persona: Persona } | { kind: "file"; name: string; sample?: boolean } | { kind: "paste" };
 export type AiStatus = "idle" | "loading" | "done" | "error";
+export type Loaded = { parsed: ParseResult; src: Source };
 
-export const DEFAULT_DETAILS: Details = {
-  state: "LA",
-  annualRent: 0,
-  pensionAnnual: 0,
-  nhfAnnual: 0,
-  nhisAnnual: 0,
-  lifeInsuranceAnnual: 0,
-  mortgageInterestAnnual: 0,
-  businessExpensesAnnual: 0,
-  projectToFullYear: true,
+interface LoadedAccount extends Account {
+  source: Source;
+}
+
+function labelFor(src: Source): string {
+  if (src.kind === "sample") return `${src.persona.name}'s bank`;
+  if (src.kind === "paste") return "Alerts";
+  return accountLabel(src.name);
+}
+
+/** "GTBank", then "GTBank 2" for a second GTBank statement, so transfers between them still match. */
+function uniqueLabel(label: string, taken: string[]): string {
+  if (!taken.includes(label)) return label;
+  let n = 2;
+  while (taken.includes(`${label} ${n}`)) n++;
+  return `${label} ${n}`;
+}
+
+const toSaved = (s: Source): SavedSource => (s.kind === "sample" ? { kind: "sample", personaId: s.persona.id } : s);
+const fromSaved = (s: SavedSource): Source | null => {
+  if (s.kind !== "sample") return s;
+  const persona = getPersona(s.personaId);
+  return persona ? { kind: "sample", persona } : null;
 };
 
+/** Earliest start and latest end across the statements, in months. */
+function mergedPeriod(accounts: Account[]): StatementPeriod | null {
+  return periodOf(accounts.flatMap((a) => a.txns));
+}
+
 export default function WetinApp() {
+  useHtmlLang();
   const [step, setStep] = useState<Step>("home");
-  const [source, setSource] = useState<Source | null>(null);
+  const [accounts, setAccounts] = useState<LoadedAccount[]>([]);
   const [txns, setTxns] = useState<ClassifiedTxn[]>([]);
+  const [ownTransfers, setOwnTransfers] = useState<OwnTransfer[]>([]);
   const [period, setPeriod] = useState<StatementPeriod | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [ai, setAi] = useState<AiStatus>("idle");
   const [details, setDetails] = useState<Details>(DEFAULT_DETAILS);
+  const [foundOff, setFoundOff] = useState<string[]>([]);
+  const [addMode, setAddMode] = useState<"first" | "another">("first");
+  const [remember, setRemember] = useState(false);
+  const [furthest, setFurthest] = useState<"sort" | "receipt">("sort");
   const runId = useRef(0);
+
+  const source = accounts[0]?.source ?? null;
+
+  // Reliefs found in money out, leaving out the debits that were transfers to your own accounts.
+  const found = useMemo(() => {
+    const ownOut = new Set(ownTransfers.map((m) => m.outId));
+    return detectReliefs(
+      accounts.flatMap((a) => a.outflows).filter((o) => !ownOut.has(o.id)),
+      period,
+    );
+  }, [accounts, ownTransfers, period]);
 
   // Browser back button moves between steps instead of leaving the app.
   useEffect(() => {
@@ -46,47 +90,134 @@ export default function WetinApp() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Survive a refresh in this tab; keep it on the device only when asked.
+  useEffect(() => {
+    if (!txns.length) return;
+    saveSession({
+      sources: accounts.map((a) => toSaved(a.source)),
+      accounts: accounts.map(({ label, txns: t, outflows }) => ({ label, txns: t, outflows })),
+      txns,
+      period,
+      warnings,
+      details,
+      foundOff,
+      remember,
+      step: furthest,
+    });
+  }, [accounts, txns, period, warnings, details, foundOff, remember, furthest]);
+
   const go = useCallback((next: Step) => {
     setStep(next);
+    if (next === "receipt") setFurthest("receipt");
     history.pushState({ step: next }, "");
     window.scrollTo({ top: 0 });
   }, []);
 
   const back = useCallback(() => history.back(), []);
 
-  const loadStatement = useCallback(
-    async (parsed: ParseResult, src: Source, preset?: Partial<Details>) => {
-      const id = ++runId.current;
-      const labelled = classifyAll(parsed.txns);
-      setSource(src);
-      setTxns(labelled);
-      setPeriod(parsed.period);
-      setWarnings(parsed.warnings);
-      setDetails({ ...DEFAULT_DETAILS, ...preset });
-      go("sort");
+  /** Ask the AI about lines the rules left unsure. Your own answers and later loads win. */
+  const askAi = useCallback(async (lines: ClassifiedTxn[]) => {
+    const id = ++runId.current;
+    const unclear = lines.filter((t) => t.category === "unsure" && t.source === "rule");
+    if (!unclear.length) {
+      setAi("done");
+      return;
+    }
+    setAi("loading");
+    try {
+      const { results } = await suggestLabels(unclear);
+      if (id !== runId.current) return;
+      const byId = new Map(results.map((r) => [r.id, r]));
+      setTxns((prev) =>
+        prev.map((t) => {
+          const r = byId.get(t.id);
+          // Keep the rule's own explanation when the AI can't decide either.
+          if (!r || t.source !== "rule" || t.category !== "unsure" || r.category === "unsure") return t;
+          return { ...t, category: r.category, reason: r.reason, confidence: r.confidence, explanation: r.explanation, source: "ai" };
+        }),
+      );
+      setAi("done");
+    } catch {
+      if (id === runId.current) setAi("error");
+    }
+  }, []);
 
-      const unclear = labelled.filter((t) => t.category === "unsure");
-      if (!unclear.length) {
-        setAi("done");
+  /**
+   * Load one or more statements. "first" starts over; "another" adds them to what is
+   * already sorted, keeps your answers, and matches transfers between the accounts.
+   * Returns an error message when nothing new was added.
+   */
+  const loadStatements = useCallback(
+    (loads: Loaded[], mode: "first" | "another", preset?: Partial<Details>): string | null => {
+      const base = mode === "first" ? [] : accounts;
+      const next: LoadedAccount[] = [...base];
+      for (const { parsed, src } of loads) {
+        if (next.some((a) => sameStatement(a, tagAccount(parsed, 0, "")))) continue;
+        const label = uniqueLabel(labelFor(src), next.map((a) => a.label));
+        next.push({ ...tagAccount(parsed, next.length, label), source: src });
+      }
+      if (next.length === base.length) return "You already added this statement.";
+
+      const known = new Map((mode === "first" ? [] : txns).map((t) => [t.id, t]));
+      const added = next.slice(base.length).flatMap((a) => a.txns);
+      const matches = matchOwnTransfers(next);
+      const labelled = applyOwnTransfers([...known.values(), ...classifyAll(added)], matches);
+      const merged = mergedPeriod(next);
+      const ownOut = new Set(matches.map((m) => m.outId));
+      const foundNow = detectReliefs(
+        next.flatMap((a) => a.outflows).filter((o) => !ownOut.has(o.id)),
+        merged,
+      );
+
+      setAccounts(next);
+      setOwnTransfers(matches);
+      setTxns(labelled);
+      setPeriod(merged);
+      setWarnings(loads.flatMap((l) => l.parsed.warnings));
+      if (mode === "first") {
+        setFoundOff([]);
+        setFurthest("sort");
+        setDetails(applyFound({ ...DEFAULT_DETAILS, ...preset }, foundNow, () => true));
+      } else {
+        setDetails((d) => applyFound(d, foundNow, (k) => !foundOff.includes(k)));
+      }
+      go("sort");
+      void askAi(labelled);
+      return null;
+    },
+    [accounts, txns, foundOff, go, askAi],
+  );
+
+  const loadStatement = useCallback(
+    (parsed: ParseResult, src: Source, preset?: Partial<Details>) => {
+      loadStatements([{ parsed, src }], "first", preset);
+    },
+    [loadStatements],
+  );
+
+  const restore = useCallback(
+    (s: SavedSession) => {
+      const restored: LoadedAccount[] = [];
+      s.accounts.forEach((a, i) => {
+        const src = fromSaved(s.sources[i]);
+        if (src) restored.push({ ...a, source: src });
+      });
+      if (!restored.length) {
+        clearSession();
         return;
       }
-      setAi("loading");
-      try {
-        const { results } = await suggestLabels(unclear);
-        if (id !== runId.current) return;
-        const byId = new Map(results.map((r) => [r.id, r]));
-        setTxns((prev) =>
-          prev.map((t) => {
-            const r = byId.get(t.id);
-            // Keep the rule's own explanation when the AI can't decide either.
-            if (!r || t.source === "user" || r.category === "unsure") return t;
-            return { ...t, category: r.category, reason: r.reason, confidence: r.confidence, explanation: r.explanation, source: "ai" };
-          }),
-        );
-        setAi("done");
-      } catch {
-        if (id === runId.current) setAi("error");
-      }
+      runId.current++;
+      setAccounts(restored);
+      setOwnTransfers(matchOwnTransfers(restored));
+      setTxns(s.txns);
+      setPeriod(s.period);
+      setWarnings(s.warnings);
+      setDetails(s.details);
+      setFoundOff(s.foundOff);
+      setRemember(s.remember);
+      setFurthest(s.step);
+      setAi("done");
+      go(s.step);
     },
     [go],
   );
@@ -106,11 +237,24 @@ export default function WetinApp() {
     undoSnapshot.current = null;
   }, []);
 
+  const toggleFound = useCallback(
+    (key: string, on: boolean) => {
+      const off = on ? foundOff.filter((k) => k !== key) : [...foundOff, key];
+      setFoundOff(off);
+      setDetails((d) => applyFound(d, found, (k) => !off.includes(k)));
+    },
+    [found, foundOff],
+  );
+
   const startOver = useCallback(() => {
     runId.current++;
+    clearSession();
+    setAccounts([]);
     setTxns([]);
-    setSource(null);
+    setOwnTransfers([]);
     setPeriod(null);
+    setFoundOff([]);
+    setRemember(false);
     setAi("idle");
     go("home");
   }, [go]);
@@ -124,26 +268,69 @@ export default function WetinApp() {
         view === "home" ? "max-w-6xl" : view === "sort" || view === "receipt" ? "max-w-5xl" : "max-w-[34rem]"
       }`}
     >
-      {view === "home" && <Home onSample={loadStatement} onOwn={() => go("add")} />}
-      {view === "add" && <AddStatement onBack={back} onLoaded={loadStatement} />}
+      {view === "home" && (
+        <Home
+          onSample={loadStatement}
+          onOwn={() => {
+            setAddMode("first");
+            go("add");
+          }}
+          onResume={restore}
+        />
+      )}
+      {view === "add" && (
+        <AddStatement
+          mode={addMode}
+          accounts={accounts.map((a) => a.label)}
+          onBack={back}
+          onLoaded={(loads) => loadStatements(loads, addMode)}
+        />
+      )}
       {view === "sort" && (
         <SortView
           txns={txns}
           source={source}
+          accounts={accounts.map((a) => a.label)}
+          ownTransfers={ownTransfers.length}
           period={period}
           warnings={warnings}
           ai={ai}
           onBack={back}
           onRelabel={relabel}
           onUndo={undo}
+          onAddAccount={() => {
+            setAddMode("another");
+            go("add");
+          }}
           onNext={() => go("details")}
         />
       )}
       {view === "details" && (
-        <DetailsForm details={details} period={period} onChange={setDetails} onBack={back} onNext={() => go("receipt")} />
+        <DetailsForm
+          details={details}
+          period={period}
+          found={found}
+          foundOff={foundOff}
+          onToggleFound={toggleFound}
+          onChange={setDetails}
+          onBack={back}
+          onNext={() => go("receipt")}
+        />
       )}
       {view === "receipt" && (
-        <Receipt txns={txns} details={details} period={period} source={source} onBack={back} onStartOver={startOver} />
+        <Receipt
+          txns={txns}
+          details={details}
+          period={period}
+          source={source}
+          accounts={accounts.map((a) => a.label)}
+          found={found}
+          foundOff={foundOff}
+          remember={remember}
+          onRemember={setRemember}
+          onBack={back}
+          onStartOver={startOver}
+        />
       )}
     </main>
   );
