@@ -49,3 +49,16 @@ describe("estimate", () => {
     expect(s).toContain("Tax payable: ₦848,400");
   });
 });
+
+describe("savingPlan", () => {
+  it("spreads what is left over the months until 31 March, this month included", async () => {
+    const { monthsToDeadline, savingPlan } = await import("./dates");
+    expect(monthsToDeadline("2026-12-16")).toBe(4);
+    expect(monthsToDeadline("2027-03-31")).toBe(1);
+    expect(monthsToDeadline("2027-04-01")).toBe(0);
+    expect(monthsToDeadline("2026-06-10")).toBe(10);
+    expect(savingPlan(1_000_000, "2026-12-16")).toEqual({ months: 4, perMonth: 250_000, from: "Dec", to: "Mar" });
+    expect(savingPlan(1_000_001, "2026-12-16").perMonth).toBe(250_001);
+    expect(savingPlan(900_000, "2027-04-02")).toMatchObject({ months: 0, perMonth: 900_000 });
+  });
+});
