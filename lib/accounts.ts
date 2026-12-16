@@ -74,10 +74,15 @@ const lineKey = (t: Txn) => `${t.date}|${Math.round(t.amount * 100)}|${t.narrati
  * line cancels one new copy, so two real ₦5,000 transfers on the same day both stay.
  */
 export function dropOverlap(existing: Account[], parsed: Pick<ParseResult, "txns" | "outflows">): { txns: Txn[]; outflows: Txn[]; dropped: number } {
-  const seen = new Map<string, number>();
-  for (const a of existing) for (const t of [...a.txns, ...a.outflows]) seen.set(lineKey(t), (seen.get(lineKey(t)) ?? 0) + 1);
+  // Keep credits and debits separate so an inter-account credit is never cancelled by a debit on another bank.
+  const seenIn = new Map<string, number>();
+  const seenOut = new Map<string, number>();
+  for (const a of existing) {
+    for (const t of a.txns) seenIn.set(lineKey(t), (seenIn.get(lineKey(t)) ?? 0) + 1);
+    for (const o of a.outflows) seenOut.set(lineKey(o), (seenOut.get(lineKey(o)) ?? 0) + 1);
+  }
   let dropped = 0;
-  const keep = (t: Txn) => {
+  const keepFrom = (seen: Map<string, number>) => (t: Txn) => {
     const k = lineKey(t);
     const n = seen.get(k) ?? 0;
     if (!n) return true;
@@ -85,8 +90,8 @@ export function dropOverlap(existing: Account[], parsed: Pick<ParseResult, "txns
     dropped++;
     return false;
   };
-  const txns = parsed.txns.filter(keep);
-  const outflows = parsed.outflows.filter(keep);
+  const txns = parsed.txns.filter(keepFrom(seenIn));
+  const outflows = parsed.outflows.filter(keepFrom(seenOut));
   return { txns, outflows, dropped };
 }
 

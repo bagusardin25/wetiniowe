@@ -30,6 +30,8 @@ describe("estimate", () => {
     // Myth: 8.4m − 120k = 8.28m → 330k + 5.28m×18% = 1,280,400
     expect(e.mythTax).toBe(1_280_400);
     expect(e.mythCost).toBe(432_000);
+    expect(e.oldLaw.totalTax).toBe(896_000);
+    expect(e.lawDiff).toBe(47_600);
     expect(e.countsShare).toBeCloseTo(6 / 8.4);
   });
 

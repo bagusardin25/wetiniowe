@@ -1,6 +1,6 @@
 import { totalsOf, type Totals } from "./classify";
 import { salaryLines } from "./paye";
-import { computeTax } from "./tax";
+import { computeOldTax, computeTax, type OldLawTaxResult } from "./tax";
 import type { ClassifiedTxn, Details, StatementPeriod, TaxResult } from "./types";
 
 export interface Estimate {
@@ -12,6 +12,10 @@ export interface Estimate {
   factor: number;
   grossIncome: number;
   result: TaxResult;
+  /** Same income under pre-2026 PITA (Finance Act 2020 CRA + 7%–24% bands). */
+  oldLaw: OldLawTaxResult;
+  /** oldLaw.totalTax − result.totalTax: positive means NTA 2025 saves money; negative means it costs more. */
+  lawDiff: number;
   /** What the "every transfer is taxed" myth would charge on the same reliefs. */
   mythTax: number;
   /** mythTax − result.totalTax: what sorting saved. */
@@ -57,8 +61,10 @@ export function estimate(txns: ClassifiedTxn[], details: Details, period: Statem
   let result = computeTax({ ...details, grossIncome });
   const salaryOnly = counted > 0 && salaryLines(txns).reduce((s, t) => s + t.amount, 0) >= counted;
   const minWageExempt = salaryOnly && grossIncome <= MIN_WAGE_ANNUAL && result.totalTax > 0;
+  let oldLaw = computeOldTax({ ...details, grossIncome });
   if (minWageExempt) {
     result = { ...result, bands: result.bands.map((b) => ({ ...b, tax: 0 })), totalTax: 0, effectiveRate: 0, monthlySetAside: 0 };
+    oldLaw = { ...oldLaw, totalTax: 0, effectiveRate: 0 };
   }
   const mythTax = computeTax({ ...details, grossIncome: Math.round(totals.inflow * factor) + paye + wht }).totalTax;
   const credits = paye + wht;
@@ -69,6 +75,8 @@ export function estimate(txns: ClassifiedTxn[], details: Details, period: Statem
     factor,
     grossIncome,
     result,
+    oldLaw,
+    lawDiff: oldLaw.totalTax - result.totalTax,
     mythTax,
     mythCost: Math.max(0, mythTax - result.totalTax),
     countsShare: totals.inflow ? counted / totals.inflow : 0,
@@ -82,7 +90,7 @@ export function estimate(txns: ClassifiedTxn[], details: Details, period: Statem
 }
 
 /** Plain-text figures the user can copy into a State IRS self-assessment form. */
-export function filingSummary(e: Estimate, details: Details, stateName: string, irs: string, naira: (n: number) => string): string {
+export function filingSummary(e: Estimate, details: Details, stateName: string, irs: string, naira: (n: number) => string, portalUrl?: string): string {
   const r = e.result.reliefs;
   const reliefs = [
     r.rentRelief && `rent relief ${naira(r.rentRelief)}`,
@@ -96,6 +104,7 @@ export function filingSummary(e: Estimate, details: Details, stateName: string, 
   return [
     "WetinIOwe estimate — year of assessment 2026 (Nigeria Tax Act 2025)",
     `State of residence: ${stateName} (${irs})`,
+    ...(portalUrl ? [`Official filing portal: ${portalUrl}`] : []),
     `Gross income: ${naira(e.grossIncome)}${e.factor !== 1 ? ` (projected from ${e.months} months)` : ""}${e.paye ? ` (incl. ${naira(e.paye)} PAYE taken from salary)` : ""}`,
     `Reliefs: ${reliefs.length ? reliefs.join("; ") : "none"} (total ${naira(r.total)})`,
     `Taxable income: ${naira(e.result.taxableIncome)}`,

@@ -1,6 +1,7 @@
 // When during the year did your income use up the tax-free ₦800k (plus your reliefs),
 // and when did it reach each higher band? Built from the dated lines that count.
 
+import { salaryLines } from "./paye";
 import { PIT_BANDS } from "./tax";
 import type { ClassifiedTxn } from "./types";
 
@@ -51,17 +52,50 @@ export function paceTimeline(yearTotal: number, reliefsTotal: number, year: numb
   return { points: [{ date: `${year}-01-01`, total: 0 }, ...points], thresholds: base.thresholds, crossings, total: yearTotal, pace: true };
 }
 
+export interface TimelineAdjustments {
+  /** PAYE added back to salary lines so the chart matches Gross income on the receipt. */
+  paye?: number;
+  /** WHT added back to non-salary income lines. */
+  wht?: number;
+  /** Cost basis taken off crypto sales so only the gain is plotted. */
+  cryptoCost?: number;
+}
+
 /** Lines that count (income, plus unconfirmed lines counted to be safe), in date order. */
-export function buildTimeline(txns: ClassifiedTxn[], reliefsTotal: number): Timeline {
+export function buildTimeline(txns: ClassifiedTxn[], reliefsTotal: number, adjust?: TimelineAdjustments): Timeline {
   const counted = txns.filter((t) => t.date && t.category !== "not_income").sort((a, b) => a.date.localeCompare(b.date));
+  const paye = adjust?.paye ?? 0;
+  const wht = adjust?.wht ?? 0;
+  const cryptoCost = adjust?.cryptoCost ?? 0;
+
+  const salIds = new Set(salaryLines(counted).map((t) => t.id));
+  const salTotal = counted.filter((t) => salIds.has(t.id)).reduce((s, t) => s + t.amount, 0);
+  const cryptoTotal = counted.filter((t) => t.reason === "crypto_sale").reduce((s, t) => s + t.amount, 0);
+  const nonSalTotal = counted.filter((t) => !salIds.has(t.id)).reduce((s, t) => s + t.amount, 0);
+  const allTotal = counted.reduce((s, t) => s + t.amount, 0);
+
   const points: TimelinePoint[] = [];
   let total = 0;
   for (const t of counted) {
-    total += t.amount;
+    let amt = t.amount;
+    if (paye > 0) {
+      if (salTotal > 0 && salIds.has(t.id)) amt += (paye * t.amount) / salTotal;
+      else if (salTotal === 0 && allTotal > 0) amt += (paye * t.amount) / allTotal;
+    }
+    if (wht > 0) {
+      if (nonSalTotal > 0 && !salIds.has(t.id)) amt += (wht * t.amount) / nonSalTotal;
+      else if (nonSalTotal === 0 && allTotal > 0) amt += (wht * t.amount) / allTotal;
+    }
+    if (cryptoCost > 0 && t.reason === "crypto_sale" && cryptoTotal > 0) {
+      amt = Math.max(0, amt - (cryptoCost * t.amount) / cryptoTotal);
+    }
+    total += amt;
+    const rounded = Math.round(total);
     const last = points[points.length - 1];
-    if (last && last.date === t.date) last.total = total;
-    else points.push({ date: t.date, total });
+    if (last && last.date === t.date) last.total = rounded;
+    else points.push({ date: t.date, total: rounded });
   }
+  total = Math.round(total);
 
   const thresholds: { rate: number; at: number }[] = [];
   let edge = Math.max(0, reliefsTotal);
