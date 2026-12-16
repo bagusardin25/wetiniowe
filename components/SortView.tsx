@@ -1,15 +1,16 @@
 "use client";
 
 import { ArrowLeftRight, ArrowRight, BookmarkCheck, Check, ChevronDown, Download, LoaderCircle, Plus, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { USE_MOCK } from "@/lib/api";
-import { groupBySender, groupLabel, similarKey, totalsOf, type Totals } from "@/lib/classify";
+import { groupBySender, groupLabel, similarKey, sortedBy, totalsOf, type Totals } from "@/lib/classify";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
 import { personaCSV } from "@/lib/samples";
 import type { Category, ClassifiedTxn, StatementPeriod } from "@/lib/types";
 import { useT, type T } from "./i18n";
+import { warningFor } from "@/lib/warnings";
 import { explainFor, reasonLabel } from "./explain";
 import type { AiStatus, Source } from "./WetinApp";
 import { AnimatedNumber } from "./motion";
@@ -98,6 +99,31 @@ function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
   );
 }
 
+/** One line for phones once the full summary has scrolled away: the numbers stay in view, the list gets the room. */
+function SummaryStrip({ t, tr }: { t: Totals; tr: T }) {
+  const pct = (n: number) => (t.inflow ? (n / t.inflow) * 100 : 0);
+  return (
+    <div className="border-b-2 border-ink/10 bg-paper/95 px-4 pt-2 pb-2 backdrop-blur sm:px-6">
+      <p className="flex items-baseline justify-between gap-2 font-mono text-sm">
+        <span className="tabular-nums">
+          {nairaShort(t.inflow)} <span className="text-ink-3">→</span>{" "}
+          <b className="text-naira">{nairaShort(t.income + t.unsure)}</b> <span className="font-sans text-xs text-ink-2">{tr("income")}</span>
+        </span>
+        {t.counts.unsure > 0 ? (
+          <span className="text-xs text-amber tabular-nums">{tr("{n} to confirm ({amount})", { n: t.counts.unsure, amount: nairaShort(t.unsure) })}</span>
+        ) : (
+          <span className="text-xs text-naira">{tr("all sorted")}</span>
+        )}
+      </p>
+      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-paper-2" aria-hidden>
+        <span className="bg-naira transition-[width] duration-500 ease-out" style={{ width: `${pct(t.income)}%` }} />
+        <span className="bg-amber transition-[width] duration-500 ease-out" style={{ width: `${pct(t.unsure)}%` }} />
+        <span className="bg-stamp transition-[width] duration-500 ease-out" style={{ width: `${pct(t.notIncome)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function ChoiceButtons({ current, onPick, labels }: { current: Category | "mixed"; onPick: (c: Category) => void; labels: [string, string] }) {
   const { t } = useT();
   return (
@@ -166,6 +192,17 @@ export default function SortView({
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const by = useMemo(() => sortedBy(txns), [txns]);
+  // Phones: swap the big summary for a one-line strip once it has scrolled off the top.
+  const summaryRef = useRef<HTMLElement>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const el = summaryRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   // Answered lines stay open, so the card keeps its height and nothing shifts under your thumb.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
   // For the first moments on screen, rows rise in one after another and their stamps land in a cascade.
@@ -316,7 +353,7 @@ export default function SortView({
   const footer = (
     <div className="space-y-2">
       {t.counts.unsure > 0 ? (
-        <p className="text-center text-sm text-amber">{tr(t.counts.unsure === 1 ? "1 unanswered line counts as income to be safe." : "{n} unanswered lines count as income to be safe.", { n: t.counts.unsure })}</p>
+        <p className="text-center text-xs text-amber sm:text-sm">{tr(t.counts.unsure === 1 ? "1 unanswered line counts as income to be safe." : "{n} unanswered lines count as income to be safe.", { n: t.counts.unsure })}</p>
       ) : (
         <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-naira">
           <Check className="size-4" aria-hidden /> {tr("All sorted. Next, your reliefs.")}
@@ -383,10 +420,17 @@ export default function SortView({
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8">
         <div className="min-w-0">
-          {/* Mobile: the summary sticks to the top while you scroll. */}
-          <section className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-2 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
+          {/* Mobile: the full summary sits at the top; once it scrolls away a one-line strip takes its place. */}
+          <section ref={summaryRef} className="pt-2 lg:hidden">
             <Summary t={t} live tr={tr} />
           </section>
+          <div className="sticky top-0 z-10 -mx-4 h-0 sm:-mx-6 lg:hidden">
+            {pinned && (
+              <div className="animate-rise absolute inset-x-0 top-0">
+                <SummaryStrip t={t} tr={tr} />
+              </div>
+            )}
+          </div>
 
           {ownTransfers > 0 && (
             <p className="enter mt-3 flex items-start gap-2 rounded-xl bg-naira-soft px-3 py-2 text-sm text-naira-2 lg:mt-0" style={{ "--base": "200ms" } as CSSProperties}>
@@ -439,9 +483,15 @@ export default function SortView({
               {tr("AI suggestions are unavailable right now. Please answer the \"Ask me\" lines yourself.")}
             </p>
           )}
+          {ai !== "loading" && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-ink-2 lg:mt-2">
+              <Sparkles className="size-3.5 shrink-0 text-naira" aria-hidden />
+              {tr("Sorted so far: {rule} by rules · {ai} by AI · {user} by you", by)}
+            </p>
+          )}
           {warnings.map((w) => (
             <p key={w} className="mt-3 rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber">
-              {w}
+              {warningFor(w, tr)}
             </p>
           ))}
 
@@ -627,7 +677,7 @@ export default function SortView({
 
           <div className="mt-6 lg:hidden">{addAccount}</div>
 
-          <div className="sticky bottom-0 z-10 -mx-4 mt-2 bg-linear-to-t from-paper from-75% to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-2 bg-linear-to-t from-paper from-80% to-transparent px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
             {footer}
           </div>
         </div>

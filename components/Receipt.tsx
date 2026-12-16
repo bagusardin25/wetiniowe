@@ -1,9 +1,10 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { CalendarPlus, Check, CheckSquare, ClipboardCopy, Download, ExternalLink, FileDown, LoaderCircle, MessageCircle, PencilLine, Printer, RotateCcw, Scale, Share2, Smartphone, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, CalendarPlus, Check, CheckSquare, ChevronDown, ClipboardCopy, Download, Ellipsis, ExternalLink, FileDown, LoaderCircle, MessageCircle, PencilLine, Printer, RotateCcw, Scale, Share2, Smartphone, Square, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { sortedBy } from "@/lib/classify";
 import { savingPlan } from "@/lib/dates";
 import { estimate, filingSummary } from "@/lib/estimate";
 import { deadlineICS, downloadText, taxPackCSV, whatsappShareUrl } from "@/lib/export";
@@ -191,6 +192,8 @@ export default function Receipt({
 }) {
   const { t, lang } = useT();
   const e = useMemo(() => estimate(txns, details, period), [txns, details, period]);
+  const by = useMemo(() => sortedBy(txns), [txns]);
+  const reducedMotion = useReducedMotion();
   const { totals, result: r } = e;
   const state = stateInfo(details.state);
   const owesNothing = e.toPay === 0;
@@ -222,6 +225,8 @@ export default function Receipt({
   const [sharing, setSharing] = useState(false);
   const [cardPreview, setCardPreview] = useState<string | null>(null);
   const [showSheet, setShowSheet] = useState(false);
+  const [moreActions, setMoreActions] = useState(false);
+  const [moreYear, setMoreYear] = useState(false);
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState<Record<number, boolean>>({});
   // Starting over deletes the sorting: ask once, inline.
@@ -352,6 +357,27 @@ export default function Receipt({
         </p>
       )}
 
+      {/* Phones: the answer first, before the receipt prints. A button, not a #link: a hash change would
+          count as a step in the app's history and send the user back home. */}
+      <button
+        type="button"
+        onClick={() => document.getElementById("todo")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start", inline: "nearest" })}
+        className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-receipt px-4 py-3 text-left shadow-[0_4px_0_0_var(--color-ink)] lg:hidden"
+      >
+        <span className="min-w-0">
+          <span className="block font-mono text-xs uppercase tracking-widest text-ink-3">
+            {credits > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+          </span>
+          <span className="block font-display text-2xl font-extrabold tabular-nums">{naira(e.toPay)}</span>
+        </span>
+        <span className="shrink-0 text-right text-sm text-ink-2">
+          {t("File by 31 Mar 2027")}
+          <span className="flex items-center justify-end gap-1 font-semibold text-naira-2">
+            {t("What to do")} <ArrowDown className="size-4" aria-hidden />
+          </span>
+        </span>
+      </button>
+
       <div className="lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
         <div>
           <div className="receipt-slot relative z-10 mx-3" aria-hidden />
@@ -376,6 +402,7 @@ export default function Receipt({
                 {totals.unsure > 0 && (
                   <p className="text-xs text-amber">{t("incl. {amount} you didn't confirm, counted to be safe", { amount: naira(totals.unsure) })}</p>
                 )}
+                <p className="text-xs text-ink-3">{t("Sorted by: {rule} rules · {ai} AI · {user} you", { rule: by.rule, ai: by.ai, user: by.user })}</p>
                 {e.factor !== 1 && (
                   <Line label={t("Projected to 12 months (×{x})", { x: (12 / e.months).toFixed(2) })} value={naira(Math.round(e.counted * e.factor))} />
                 )}
@@ -505,81 +532,61 @@ export default function Receipt({
             </p>
           )}
 
-          <div className="mt-6 space-y-6">
-            <BandTimeline
-              txns={txns}
-              reliefs={r.reliefs.total}
-              projectedFrom={e.factor !== 1 ? e.months : null}
-              yearTotal={e.grossIncome}
-              adjust={{ paye: e.paye, wht: e.wht, cryptoCost: e.cryptoCost }}
-              who={who}
-              t={t}
-            />
-            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} credits={credits} today={today} t={t} />
-          </div>
         </div>
 
         <div className="mt-6 space-y-6 lg:mt-0">
-          <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
-          <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
-
           <Reveal i={1} className="space-y-3">
-            <Button className="w-full" onClick={openSharePreview} disabled={sharing}>
-              {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
-              {sharing ? t("Making your card…") : t("Share my card")}
-            </Button>
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() => setShowSheet(true)}
-              title={t("Formal A4 computation schedule with Nigeria Tax Act 2025 citations")}
-            >
+            <Button className="w-full" onClick={() => setShowSheet(true)} title={t("Formal A4 computation schedule with Nigeria Tax Act 2025 citations")}>
               <Printer className="size-5" aria-hidden />
               {t("Print filing computation sheet")}
             </Button>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" className="px-3 text-sm" onClick={whatsapp}>
-                <MessageCircle className="size-5" aria-hidden />
-                {t("WhatsApp")}
+              <Button variant="secondary" className="px-3 text-sm lg:col-span-2" onClick={openSharePreview} disabled={sharing}>
+                {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
+                {sharing ? t("Making your card…") : t("Share my card")}
               </Button>
-              <Button variant="secondary" className="px-3 text-sm" onClick={copySummary} title={t("Copy the figures your tax form asks for")}>
-                {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
-                {copied ? t("Copied") : t("Copy figures")}
-              </Button>
-              <Button variant="secondary" className="px-3 text-sm" onClick={calendar} title={t("Add 31 March 2027 to your calendar, with reminders")}>
-                <CalendarPlus className="size-5" aria-hidden />
-                {t("Remind me")}
-              </Button>
-              <Button variant="secondary" className="px-3 text-sm" onClick={taxPack} title={t("Every line with its label and reason, as a spreadsheet")}>
-                <FileDown className="size-5" aria-hidden />
-                {t("Tax pack")}
+              <Button
+                variant="secondary"
+                className="px-3 text-sm lg:hidden"
+                aria-expanded={moreActions}
+                aria-controls="more-actions"
+                onClick={() => setMoreActions((v) => !v)}
+              >
+                <Ellipsis className="size-5" aria-hidden />
+                {moreActions ? t("Fewer options") : t("More options")}
               </Button>
             </div>
-            <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-ink-2">
-              <input type="checkbox" checked={hideAmounts} onChange={(ev) => setHideAmounts(ev.target.checked)} className="size-5 accent-naira" />
-              {t("Hide my amounts on the card")}
-            </label>
+            {/* Phones show the everyday two; the rest open on demand. Desktop has room for all. */}
+            <div id="more-actions" className={moreActions ? "space-y-3" : "hidden space-y-3 lg:block"}>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" className="px-3 text-sm" onClick={whatsapp}>
+                  <MessageCircle className="size-5" aria-hidden />
+                  {t("WhatsApp")}
+                </Button>
+                <Button variant="secondary" className="px-3 text-sm" onClick={copySummary} title={t("Copy the figures your tax form asks for")}>
+                  {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
+                  {copied ? t("Copied") : t("Copy figures")}
+                </Button>
+                <Button variant="secondary" className="px-3 text-sm" onClick={calendar} title={t("Add 31 March 2027 to your calendar, with reminders")}>
+                  <CalendarPlus className="size-5" aria-hidden />
+                  {t("Remind me")}
+                </Button>
+                <Button variant="secondary" className="px-3 text-sm" onClick={taxPack} title={t("Every line with its label and reason, as a spreadsheet")}>
+                  <FileDown className="size-5" aria-hidden />
+                  {t("Tax pack")}
+                </Button>
+              </div>
+              <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" checked={hideAmounts} onChange={(ev) => setHideAmounts(ev.target.checked)} className="size-5 accent-naira" />
+                {t("Hide my amounts on the card")}
+              </label>
+            </div>
             <p role="status" className={saved ? "rounded-xl bg-naira-soft px-3 py-2 text-center text-sm text-naira-2" : "sr-only"}>
               {copied ? t("Figures copied") : (saved ?? "")}
             </p>
           </Reveal>
-
-          <Reveal as="div" i={2}>
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
-              <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
-              <span>
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this device")}
-                </span>
-                <span className="block text-ink-3">
-                  {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
-                </span>
-              </span>
-            </label>
-          </Reveal>
-
           <section aria-labelledby="todo">
-            <h2 id="todo" ref={revealTitle} className="reveal font-display text-2xl font-bold">
+            <h2 id="todo" ref={revealTitle} className="reveal scroll-mt-4 font-display text-2xl font-bold">
               {t("Before 31 March 2027")}
             </h2>
             {state.portalUrl && (
@@ -616,6 +623,51 @@ export default function Receipt({
               ))}
             </ul>
           </section>
+          <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
+          {/* The deeper story of the year: open on desktop, one tap away on a phone. */}
+          <section aria-labelledby="more-year" className="space-y-6">
+            <button
+              type="button"
+              aria-expanded={moreYear}
+              aria-controls="more-year-body"
+              onClick={() => setMoreYear((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink/15 bg-receipt px-4 py-3 text-left lg:hidden"
+            >
+              <span>
+                <span id="more-year" className="block font-display text-lg font-bold">
+                  {t("More about your year")}
+                </span>
+                <span className="block text-sm text-ink-2">{t("When tax started, what if you earn more, old law vs 2026")}</span>
+              </span>
+              <ChevronDown className={`size-5 shrink-0 transition-transform ${moreYear ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            <div id="more-year-body" className={moreYear ? "space-y-6" : "hidden space-y-6 lg:block"}>
+              <BandTimeline
+                txns={txns}
+                reliefs={r.reliefs.total}
+                projectedFrom={e.factor !== 1 ? e.months : null}
+                yearTotal={e.grossIncome}
+                adjust={{ paye: e.paye, wht: e.wht, cryptoCost: e.cryptoCost }}
+                who={who}
+                t={t}
+              />
+              <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} credits={credits} today={today} t={t} />
+              <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
+            </div>
+          </section>
+          <Reveal as="div" i={2}>
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
+              <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
+              <span>
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this device")}
+                </span>
+                <span className="block text-ink-3">
+                  {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
+                </span>
+              </span>
+            </label>
+          </Reveal>
 
           <section className="space-y-2 text-sm text-ink-3">
             <p>
