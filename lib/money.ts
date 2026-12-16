@@ -46,7 +46,11 @@ export function parseAmount(raw: string | undefined | null): number | null {
     negative = true;
     s = s.slice(1, -1);
   }
-  s = s.replace(/NGN|USD|GBP|EUR|US\$|N(?=\s*\d)|₦|\$|£|€|naira/gi, "").replace(/[,\s]/g, "");
+  s = s.replace(/NGN|USD|GBP|EUR|US\$|N(?=\s*\d)|₦|\$|£|€|naira/gi, "").trim();
+  // A spreadsheet saved in a comma-decimal locale writes "35000,00". A thousands comma is always
+  // followed by three digits, so one comma before exactly two digits can only be a decimal point.
+  if (/^[+-]?\d+,\d{2}(?:\s*(?:CR|DR))?$/i.test(s)) s = s.replace(",", ".");
+  s = s.replace(/[,\s]/g, "");
   if (s.startsWith("+")) {
     s = s.slice(1);
   } else if (s.startsWith("-")) {

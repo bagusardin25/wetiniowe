@@ -20,6 +20,7 @@ mkdirSync(outDir, { recursive: true });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const money = (n) => Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const balanceMoney = (n) => `${n < 0 ? "-" : ""}${money(n)}`;
 const signed = (n) => `${n < 0 ? "-" : "+"}${money(n)}`;
 const d = (iso, style) => {
   const [y, m, day] = iso.split("-");
@@ -73,7 +74,7 @@ const SAMPLES = [
       value: d(t.date, "dd Mon yyyy"),
       desc: t.desc,
       amount: signed(t.amount),
-      balance: money(bal),
+      balance: balanceMoney(bal),
       channel: t.channel ?? (t.amount > 0 ? "Transfer" : "Mobile"),
       ref: t.ref,
     }),
@@ -157,7 +158,7 @@ const SAMPLES = [
       value: d(t.date, "dd-Mon-yyyy"),
       debit: t.amount < 0 ? money(t.amount) : "",
       credit: t.amount > 0 ? money(t.amount) : "",
-      balance: money(bal),
+      balance: balanceMoney(bal),
       branch: t.branch ?? "E-CHANNELS",
       desc: t.desc,
     }),
@@ -212,7 +213,7 @@ const SAMPLES = [
       ["Account Type", "Savings"],
       ["Period", "01-JAN-26 to 12-DEC-26"],
     ],
-    opening: 18_904.4,
+    opening: 118_904.4,
     font: 7.5,
     columns: [
       { label: ["Posted Date"], key: "date", x: 30, w: 52 },
@@ -228,7 +229,7 @@ const SAMPLES = [
       desc: t.desc,
       debit: t.amount < 0 ? money(t.amount) : "",
       credit: t.amount > 0 ? money(t.amount) : "",
-      balance: money(bal),
+      balance: balanceMoney(bal),
     }),
     txns: withDebits(
       [
@@ -317,7 +318,7 @@ function render(s) {
   doc.font("Helvetica-Bold").text("Summary", 30, y, { lineBreak: false });
   y += 11;
   doc.font("Helvetica").text(
-    `Opening Balance  NGN ${money(s.opening)}     Money In  NGN ${money(credits)}     Money Out  NGN ${money(debits)}     Closing Balance  NGN ${money(bal)}`,
+    `Opening Balance  NGN ${balanceMoney(s.opening)}     Money In  NGN ${money(credits)}     Money Out  NGN ${money(debits)}     Closing Balance  NGN ${balanceMoney(bal)}`,
     30,
     y,
     { lineBreak: false },
@@ -329,8 +330,8 @@ function render(s) {
   const opening = Object.fromEntries(s.columns.map((c) => [c.key, ""]));
   opening[first] = rows[0][first].split("\n")[0];
   opening[descKey] = "Opening Balance";
-  opening.balance = money(s.opening);
-  const closing = { ...Object.fromEntries(s.columns.map((c) => [c.key, ""])), [descKey]: "Closing Balance", balance: money(bal) };
+  opening.balance = balanceMoney(s.opening);
+  const closing = { ...Object.fromEntries(s.columns.map((c) => [c.key, ""])), [descKey]: "Closing Balance", balance: balanceMoney(bal) };
 
   for (const r of [opening, ...rows, closing]) {
     doc.font("Helvetica").fontSize(s.font);

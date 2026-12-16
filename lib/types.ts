@@ -27,6 +27,8 @@ export interface Txn {
   amount: number; // positive naira
   /** Which statement the line came from, when more than one account is loaded. */
   account?: string;
+  /** Foreign currency code (e.g. "USD") before the user converts the line to naira. */
+  currency?: string;
 }
 
 export interface ClassifiedTxn extends Txn {
@@ -68,6 +70,10 @@ export interface ParseResult {
   warnings: string[];
   /** Set when the statement is not in naira (e.g. "USD"): amounts must be converted before use. */
   currency?: string;
+  /** Distinct foreign currency codes found (e.g. ["USD", "GBP"] in mixed pasted alerts). */
+  currencies?: string[];
+  /** True when lines mix currencies (e.g. naira + USD, or USD + GBP), so only tagged lines convert. */
+  mixedCurrency?: boolean;
 }
 
 /** Two-letter code of a state or the FCT (see lib/states.ts). */

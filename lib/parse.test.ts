@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAlerts, parseDate, parseStatementCSV } from "./parse";
+import { convertToNaira, parseAlerts, parseDate, parseStatementCSV } from "./parse";
 import { PERSONAS, personaCSV } from "./samples";
 
 describe("parseDate", () => {
@@ -105,6 +105,51 @@ describe("parseAlerts", () => {
     expect(r.txns[2]).toMatchObject({ amount: 80_000, narration: "BRIGHT IDEAS LTD", date: "2026-03-18" });
     expect(r.skippedDebits).toBe(1);
   });
+
+  it("parses sub-1,000 foreign currency alerts ($500, USD 850, £400, +$750)", () => {
+    const text = [
+      "Credit Alert: USD 850.00 from UPWORK on 12/05/2026",
+      "Credit Alert: $500 from Deel on 14/06/2026",
+      "You received £400.00 from Acme UK on 02/03/2026",
+      "+$750 from Payoneer on 18/03/2026",
+    ].join("\n");
+    const r = parseAlerts(text);
+    expect(r.txns).toHaveLength(4);
+    expect(r.txns.map((t) => [t.amount, t.currency])).toEqual([
+      [850, "USD"],
+      [500, "USD"],
+      [400, "GBP"],
+      [750, "USD"],
+    ]);
+    expect(r.currencies).toEqual(["USD", "GBP"]);
+    expect(r.mixedCurrency).toBe(true);
+  });
+
+  it("keeps NGN untouched and converts only foreign lines in mixed-currency alerts", () => {
+    const text = [
+      "Credit Alert: USD 2,500.00 from UPWORK ESCROW on 12/05/2026",
+      "Acct: 01******89 Amt: NGN100,000.00 CR Desc: BRIGHT IDEAS LTD Date: 15-May-2026",
+      "You received £1,000.00 from UK CLIENT on 20/05/2026",
+    ].join("\n");
+    const r = parseAlerts(text);
+    expect(r.txns).toHaveLength(3);
+    expect(r.mixedCurrency).toBe(true);
+    expect(r.currencies).toEqual(["USD", "GBP"]);
+    const conv = convertToNaira(r, { USD: 1500, GBP: 1950 });
+    expect(conv.currency).toBeUndefined();
+    expect(conv.currencies).toBeUndefined();
+    expect(conv.mixedCurrency).toBeUndefined();
+    expect(conv.txns.map((t) => t.amount)).toEqual([3_750_000, 100_000, 1_950_000]);
+    expect(conv.txns.every((t) => t.currency === undefined)).toBe(true);
+  });
+
+  it("does not misread an NGN alert as USD when narration mentions USD, or a CSV disclaimer saying 'currencies are'", () => {
+    const alert = parseAlerts("You have received ₦30,000.00 from MUMMY on 05/11/2026. Narration: USD refund");
+    expect(alert.currency).toBeUndefined();
+    expect(alert.txns[0].amount).toBe(30_000);
+    const csv = parseStatementCSV(["All currencies are shown in NGN", "Date,Narration,Credit", "2026-01-05,CLIENT,50000"].join("\n"));
+    expect(csv.currency).toBeUndefined();
+  });
 });
 
 describe("money out", () => {
@@ -128,5 +173,24 @@ describe("money out", () => {
     const r = parseAlerts("Acct: 01******89 Amt: NGN7,500.00 DR Desc: MTN DATA Date: 06-Nov-2026\n\nAcct: 01******89 Amt: NGN450,000.00 CR Desc: PAYONEER PAYOUT Date: 03-Nov-2026");
     expect(r.txns).toHaveLength(1);
     expect(r.outflows).toMatchObject([{ date: "2026-11-06", narration: "MTN DATA", amount: 7_500 }]);
+  });
+
+  it("reads statement period from preamble and combined debit/credit dates (N7)", () => {
+    const withPreamble = parseStatementCSV([
+      "ACCOUNT STATEMENT",
+      "Period: 01 Jan 2026 - 31 Dec 2026",
+      "Date,Narration,Debit,Credit",
+      "2026-07-10,UPWORK PAYOUT,,400000",
+      "2026-11-12,UPWORK PAYOUT,,450000",
+    ].join("\n"));
+    expect(withPreamble.period).toEqual({ from: "2026-01-01", to: "2026-12-31", months: 12 });
+
+    const withEarlyDebit = parseStatementCSV([
+      "Date,Narration,Debit,Credit",
+      "2026-01-15,HOUSE RENT,600000,",
+      "2026-08-10,UPWORK PAYOUT,,400000",
+      "2026-12-02,UPWORK PAYOUT,,450000",
+    ].join("\n"));
+    expect(withEarlyDebit.period).toEqual({ from: "2026-01-15", to: "2026-12-02", months: 12 });
   });
 });

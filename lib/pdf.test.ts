@@ -172,4 +172,61 @@ describe("parseStatementPdf (real PDFs through pdf.js)", () => {
   it("rejects files that are not PDFs", async () => {
     await expect(parseStatementPdf(new TextEncoder().encode("Date,Amount\n"), { pdfjs })).rejects.toBeInstanceOf(PdfReadError);
   });
+
+  it("reads USD/GBP PDFs with currency symbols, preamble currency lines, and two-line headers", async () => {
+    const usdPdf = await new Promise<Uint8Array>((resolve, reject) => {
+      const doc = new PDFDocument({ size: "A4", margin: 40 });
+      const chunks: Buffer[] = [];
+      doc.on("data", (c: Buffer) => chunks.push(c));
+      doc.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
+      doc.on("error", reject);
+      doc.font("Helvetica").fontSize(9);
+      doc.text("PAYONEER USD STATEMENT (FICTIONAL)", 40, 40);
+      doc.text("Currency: USD", 40, 54);
+      const row = (y: number, cells: [string, string, string, string]) => {
+        doc.text(cells[0], 40, y, { lineBreak: false });
+        doc.text(cells[1], 120, y, { lineBreak: false });
+        doc.text(cells[2], 360, y, { width: 70, align: "right", lineBreak: false });
+        doc.text(cells[3], 450, y, { width: 80, align: "right", lineBreak: false });
+      };
+      row(90, ["DATE", "DESCRIPTION", "DEBIT", "CREDIT"]);
+      row(110, ["05-Jan-2026", "UPWORK ESCROW", "", "$2,500.00"]);
+      row(126, ["14-Jan-2026", "FIGMA SUBSCRIPTION", "$45.00", ""]);
+      row(142, ["03-Mar-2026", "DEEL PAYOUT", "", "USD 850.00"]);
+      doc.end();
+    });
+    const r = await parseStatementPdf(usdPdf, { pdfjs });
+    expect(r.method).toBe("header");
+    expect(r.currency).toBe("USD");
+    expect(r.txns.map((t) => [t.date, t.narration, t.amount])).toEqual([
+      ["2026-01-05", "UPWORK ESCROW", 2500],
+      ["2026-03-03", "DEEL PAYOUT", 850],
+    ]);
+    expect(r.outflows).toMatchObject([{ date: "2026-01-14", narration: "FIGMA SUBSCRIPTION", amount: 45 }]);
+  });
+
+  it("detects (USD) in a two-line signed Debit/Credit PDF header", async () => {
+    const signedUsd = await new Promise<Uint8Array>((resolve, reject) => {
+      const doc = new PDFDocument({ size: "A4", margin: 40 });
+      const chunks: Buffer[] = [];
+      doc.on("data", (c: Buffer) => chunks.push(c));
+      doc.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
+      doc.on("error", reject);
+      doc.font("Helvetica").fontSize(9);
+      doc.text("GREY WALLET STATEMENT", 40, 40);
+      doc.text("Date", 40, 80, { lineBreak: false });
+      doc.text("Description", 120, 80, { lineBreak: false });
+      doc.text("Debit/Credit", 360, 80, { width: 70, align: "right", lineBreak: false });
+      doc.text("(USD)", 360, 91, { width: 70, align: "right", lineBreak: false });
+      doc.text("Balance", 450, 80, { width: 70, align: "right", lineBreak: false });
+      doc.text("05-Feb-2026", 40, 112, { lineBreak: false });
+      doc.text("REMOTE SALARY", 120, 112, { lineBreak: false });
+      doc.text("+1,500.00", 360, 112, { width: 70, align: "right", lineBreak: false });
+      doc.text("1,500.00", 450, 112, { width: 70, align: "right", lineBreak: false });
+      doc.end();
+    });
+    const r = await parseStatementPdf(signedUsd, { pdfjs });
+    expect(r.currency).toBe("USD");
+    expect(r.txns).toMatchObject([{ date: "2026-02-05", narration: "REMOTE SALARY", amount: 1500 }]);
+  });
 });

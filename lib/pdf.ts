@@ -88,9 +88,9 @@ export async function parseStatementPdf(
   opts: { password?: string; pdfjs?: PdfJs } = {},
 ): Promise<ParseResult & { method: "header" | "balance" }> {
   const items = await readPdfItems(data, opts);
-  const { rows, method } = pdfItemsToRows(items);
-  const parsed = parseStatementRows(rows);
-  if (!parsed.txns.length) {
+  const { rows, method, preamble } = pdfItemsToRows(items);
+  const parsed = parseStatementRows(rows, { preamble });
+  if (!parsed.txns.length && !parsed.outflows.length) {
     parsed.warnings = [
       "We opened the PDF but couldn't find a table of dates and credit amounts in it.",
       ...parsed.warnings.filter((w) => !/couldn't find/.test(w)),
