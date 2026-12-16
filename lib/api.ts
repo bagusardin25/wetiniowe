@@ -51,9 +51,10 @@ const CHUNK = 40; // matches MAX_ITEMS on the server
  * Narrations are redacted before they leave the browser; the server redacts again.
  * Set NEXT_PUBLIC_USE_MOCK=false (with ANTHROPIC_API_KEY on the server) to use Claude.
  */
-export async function suggestLabels(txns: ClassifiedTxn[]): Promise<ClassifyResponse> {
+export async function suggestLabels(txns: ClassifiedTxn[], lang: "en" | "pcm" = "en"): Promise<ClassifyResponse> {
   const req: ClassifyRequest = {
     items: txns.map((t) => ({ id: t.id, narration: redactNarration(t.narration), amount: t.amount })),
+    lang,
   };
   if (!req.items.length) return { results: [] };
 
@@ -67,7 +68,7 @@ export async function suggestLabels(txns: ClassifiedTxn[]): Promise<ClassifyResp
     const res = await fetch("/api/classify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: req.items.slice(i, i + CHUNK) }),
+      body: JSON.stringify({ items: req.items.slice(i, i + CHUNK), lang }),
       signal: AbortSignal.timeout(25_000),
     });
     if (!res.ok) throw new Error(`classify failed: ${res.status}`);

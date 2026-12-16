@@ -42,6 +42,8 @@ export interface ClassifiedTxn extends Txn {
 /** POST /api/classify request (narrations already redacted in the browser). */
 export interface ClassifyRequest {
   items: { id: string; narration: string; amount: number }[];
+  /** Language for the explanations: English (default) or Nigerian Pidgin. */
+  lang?: "en" | "pcm";
 }
 
 /** POST /api/classify response. */

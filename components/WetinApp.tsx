@@ -16,7 +16,7 @@ import AddStatement from "./AddStatement";
 import Analyzing, { type AnalysisSummary } from "./Analyzing";
 import DetailsForm from "./DetailsForm";
 import Home from "./Home";
-import { useHtmlLang } from "./i18n";
+import { currentLang, useHtmlLang } from "./i18n";
 import Receipt from "./Receipt";
 import SortView from "./SortView";
 
@@ -162,7 +162,7 @@ export default function WetinApp() {
     }
     setAi("loading");
     try {
-      const { results } = await suggestLabels(unclear);
+      const { results } = await suggestLabels(unclear, currentLang());
       if (id !== runId.current) return;
       const byId = new Map(results.map((r) => [r.id, r]));
       setTxns((prev) =>

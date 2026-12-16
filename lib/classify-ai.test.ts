@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { createRateLimiter, dedupeClassifyItems, isAllowedOrigin, MAX_ITEMS, parseClassifyRequest, sanitizeResults } from "./classify-ai";
+import { buildUserMessage, createRateLimiter, dedupeClassifyItems, isAllowedOrigin, MAX_ITEMS, parseClassifyRequest, sanitizeResults } from "./classify-ai";
 
 describe("parseClassifyRequest", () => {
   it("accepts valid items and redacts narrations again on the server", () => {
     const r = parseClassifyRequest({ items: [{ id: "t1", narration: "TRF TO 0123456789 LOGO WORK", amount: 85000.4 }] });
-    expect(r).toEqual({ items: [{ id: "t1", narration: "TRF TO [acct] LOGO WORK", amount: 85000 }] });
+    expect(r).toEqual({ items: [{ id: "t1", narration: "TRF TO [acct] LOGO WORK", amount: 85000 }], lang: "en" });
+  });
+
+  it("asks for Pidgin explanations only when the app is in Pidgin", () => {
+    const items = [{ id: "t1", narration: "TRF FROM [NAME] LOGO", amount: 5000 }];
+    expect(parseClassifyRequest({ items, lang: "pcm" })).toMatchObject({ lang: "pcm" });
+    expect(parseClassifyRequest({ items, lang: "fr" })).toMatchObject({ lang: "en" });
+    expect(buildUserMessage(items, "pcm")).toMatch(/Nigerian Pidgin/);
+    expect(buildUserMessage(items)).not.toMatch(/Pidgin/);
   });
 
   it.each([
