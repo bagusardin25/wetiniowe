@@ -25,6 +25,20 @@ describe("classifyByRules", () => {
     expect(r.reason).toBe(reason);
   });
 
+  it.each(["TRF FROM GIFT OKORO", "NIP/GTB/GIFT ADAMS"])("treats Gift as a first name in %s", (n) => {
+    expect(t(n)).toMatchObject({ category: "unsure", reason: "unknown" });
+  });
+
+  it("only treats Uber/Bolt as driver earnings when the narration says payout", () => {
+    expect(t("UBER BV DRIVER PAYOUT").category).toBe("income");
+    expect(t("BOLT OPERATIONS WEEKLY EARNINGS").category).toBe("income");
+    expect(t("TRF/TEMI/MY HALF OF THE UBER").category).toBe("unsure");
+  });
+
+  it("still reads a family gift as not income", () => {
+    expect(t("TRF FROM UNCLE BEN GIFT").category).toBe("not_income");
+  });
+
   it("does not let a business hide a payment behind the word 'gift'", () => {
     const r = t("GIFT FROM BEAUTYHAUS VENTURES");
     expect(r.category).toBe("unsure");
