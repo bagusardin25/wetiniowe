@@ -6,58 +6,119 @@
 
 **Your inflow no be your income.** Upload a Nigerian bank statement and see which money the Nigeria Tax Act 2025 actually counts as income, what you owe for 2026, and how to file by 31 March 2027.
 
-[Live demo](https://wetiniowe.vercel.app) · [Video ≤ 2:00 on X](#) (not yet) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
+[Live demo](https://wetiniowe.vercel.app) · [Video ≤ 2:00 on X](#) (not yet) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
 
 ## The problem
 
-Since the new tax law took effect on 1 January 2026, many Nigerians believe every bank transfer will be taxed, and some now write "gift" on every transfer ([ICIR](https://www.icirnigeria.org/nigerians-are-writing-gift-on-bank-transfers-to-evade-tax-why-it-wont-work/)). Freelancers and remote workers have no employer running PAYE for them, and they must file their first return under the new law by 31 March 2027. Most of them can't tell which of their inflows count as income.
+Since the new tax law took effect on 1 January 2026, many Nigerians believe every bank transfer will be taxed, and some now write "gift" on every transfer ([ICIR](https://www.icirnigeria.org/nigerians-are-writing-gift-on-bank-transfers-to-evade-tax-why-it-wont-work/)). Freelancers, creators, traders and remote workers often have no employer running PAYE for them, and they must file their first return under the new law by 31 March 2027. Most of them can't tell which of their inflows count as income.
 
 ## Verify in 2 minutes
 
-1. Open https://wetiniowe.vercel.app → tap a **sample statement** (no signup).
-2. Watch the inflows sort into Income / Not income / Ask me → tap one to change it, or switch to **By sender** to change a whole group.
-3. See the tax receipt: inflow vs income, 2026 tax, monthly set-aside, what the "every transfer is taxed" myth would have cost, and a filing checklist.
-4. Locally: `npm install && npm run verify` (lint, typecheck, 68 unit tests incl. PwC's worked example, `.xlsx` exports and real PDFs read through pdf.js, production build).
+1. Open https://wetiniowe.vercel.app and tap a **sample statement** (no signup).
+2. Watch the sorting machine stamp each inflow Income / Not income / Ask me, then tap any line to change it, or switch to **By sender** to change a whole group.
+3. On **Rent & reliefs**, see rent and work costs already found in the money that went out. Untick anything that isn't right.
+4. Read the tax receipt: inflow vs income, 2026 tax, what to set aside each month until 31 March, when your tax-free ₦800k ran out, and what the "every transfer is taxed" myth would have cost.
+5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
+6. To run it locally: `npm install && npm run verify` (lint, typecheck, 438 unit tests, production build).
+
+## What it does
+
+**Reads your statement**
+- Reads PDF (including password-protected), Excel `.xlsx`, HTML `.xls`, CSV, and pasted SMS or app alerts, however they are separated.
+- A statement in USD, GBP or EUR is detected and converted at the official CBN rate you enter.
+- Several accounts at once: a credit that matches a debit from another of your accounts is stamped "your own money moved", so the same naira is never counted twice. Lines that overlapping statements share are also counted only once.
+
+**Sorts what came in**
+- Rules handle the obvious lines: platform payouts, salary, POS takings, family support, transfers between your own accounts, refunds, loans and ajo payouts.
+- Crypto sales go to *Ask me*, because only the gain is income.
+- Unclear lines get an AI suggestion, and every label can be changed with one tap.
+
+**Finds reliefs and costs in your money out**
+- Rent (tenants only, 20% up to ₦500,000), pension, NHF, NHIS and life insurance.
+- Business costs such as software, internet, coworking, and stock bought from suppliers.
+- Each one can be unticked.
+
+**Counts tax already paid**
+- PAYE your employer took (Yes / No / Not sure, with a payslip helper) and withholding tax on credit notes. Both are added back to income and taken off what you owe.
+
+**Applies the 2026 law**
+- Bands from 0% on the first ₦800,000 up to 25%.
+- Salary-only income at or under the ₦70,000-a-month minimum wage is exempt.
+- All 36 states and the FCT.
+
+**Lets you take the result away**
+- A shareable card, a WhatsApp message, a calendar reminder for 31 March 2027, a "tax pack" CSV with every line and its reason, and figures ready to copy into your State IRS form.
+
+**Easy to use**
+- English or Nigerian Pidgin.
+- Your sorting survives a refresh, and is kept on the device only if you ask.
+- Respects reduced-motion settings.
 
 ## How it works
 
-- Parsing and tax calculation run in your browser. Your statement is not uploaded or stored.
-- Rules label obvious inflows (platform payouts, salary, transfers between your own accounts, reversals, family support). Only unclear narrations, with account and phone numbers removed (in the browser and again on the server), go to Claude Haiku 5.5 through `POST /api/classify` for a suggestion. Requests are capped at 40 lines and rate-limited per IP.
-- The tax engine applies the 2026 bands (0% on the first ₦800,000 up to 25%) and reliefs (rent relief = lower of ₦500,000 or 20% of rent, pension, NHF, NHIS, life insurance, business expenses).
+- **Your statement stays in your browser.** Parsing and the tax engine run in your browser. Your statement is not uploaded or stored ([privacy page](https://wetiniowe.vercel.app/privacy)).
+- **Only unclear lines reach the AI.** They go to Claude Haiku 5.5 through `POST /api/classify`. Before they leave the browser, account numbers, phone numbers, cards, emails, bank references and people's names are replaced, for example `TRF FROM [NAME]`. The server redacts them again. Requests are capped at 40 lines and rate-limited per IP. Crypto sales are never sent.
+- **Nothing goes to tax offices.** Nothing is sent to the NRS, FIRS, any State IRS or any bank.
 
 ## What's real vs sample
 
 | Part | Status |
 |---|---|
-| Tax engine and tests | real — `lib/tax.ts`, `lib/estimate.ts`, tests in `lib/*.test.ts` |
-| PDF, Excel, CSV and alert parsing | real — `lib/pdf.ts` + `lib/pdf-table.ts` (PDF read in the browser with pdf.js, password-protected PDFs, columns rebuilt from text positions, wrapped narrations, balance-based fallback), `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency browser `.xlsx`, HTML `.xls`, CSV with preamble/BOM, GTBank Remarks, Kuda `To / From`, signed amounts, SMS/push alerts) |
-| Sample PDFs | **sample data**: `public/samples/` (OPay-style, and GTBank-style locked with password `2026`), fictional, generated by `npm run samples:pdf` |
-| Sample statements (3 personas) | **sample data**, made up for the demo |
-| AI suggestions for unclear narrations | **live**: `app/api/classify/route.ts` + `lib/classify-ai.ts`, Claude Haiku 5.5 on Vercel. Evidence: `evidence/classify-live-production-2026-12-16.json` (7 of 7 labels as expected, HTTP 200 in 3.7 s, about $0.0004 per request) |
+| Tax engine, reliefs, PAYE/WHT credits, minimum-wage exemption | real: `lib/tax.ts`, `lib/estimate.ts`, `lib/paye.ts`, `lib/reliefs.ts`, tests in `lib/*.test.ts` |
+| Parsing (PDF, Excel, CSV, alerts, currency detection) | real: `lib/pdf.ts` + `lib/pdf-table.ts` (pdf.js in the browser), `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency `.xlsx`) |
+| Matching accounts, overlap de-duplication | real: `lib/accounts.ts` |
+| Redaction before the AI | real: `lib/redact.ts`, run in the browser and again on the server |
+| AI suggestions | **live**: `app/api/classify/route.ts` + `lib/classify-ai.ts`, Claude Haiku 5.5 on Vercel. Evidence: `evidence/classify-live-production-2026-12-16.json` |
+| Sample statements (Tolu, Chidi, Amaka) | **sample data**: fictional people, made up for the demo |
+| Sample files in `public/samples/` | **sample data**, fictional: OPay-style, GTBank-style (locked, password `2026`) and Access-style PDFs from `npm run samples:pdf`, plus a Kuda-style CSV that pairs with the GTBank one |
 
 ## How accurate is the AI?
 
-Measured on 16 Dec 2026 with Claude Haiku 5.5, 3 runs each. Expected labels were written by hand before reading any AI output (`evals/`).
+Expected labels were written by hand before reading any AI output (`evals/`). The model is Claude Haiku 5.5.
 
 | Test set | Inflows | Result |
 |---|---|---|
-| 6 demo statements (CSV, Excel, PDF, pasted alerts) | 172 (₦60.0m) | rules 126/126 correct; AI 46/46 in every run; **100%** end to end, same label in all runs |
-| 30 new narrations (Pidgin, abbreviations, shared bills, bare names), before fixes | 30 | **96.7%** (86.7% counting only first-choice labels). Found two failure types: first names that are English words ("Blessing", "Gift") and goods ("2 bags of rice") read as support |
-| 15 fresh narrations, after fixing those | 15 | **93.3%** in every run, same label in all runs (14/14). Remaining miss: a shared cost ("our group assignment printing") read as income |
+| 6 demo statements (CSV, Excel, PDF, pasted alerts), 16 Dec, 3 runs | 172 (₦60.0m) | rules 126/126; AI 46/46 in every run; **100%** end to end |
+| Same, with people's names masked before the AI, 17 Dec, 2 runs | 172 | AI 46/46 in both runs; **100%** end to end |
+| 3 sample PDFs in `public/samples/`, names masked, 17 Dec, 2 runs | 44 | AI 12/12 in both runs; **100%** |
+| 30 new narrations (Pidgin, abbreviations, shared bills, bare names), before fixes, 16 Dec | 30 | **96.7%** (86.7% counting only first-choice labels). This found two failure types: first names that are English words ("Blessing", "Gift"), and goods ("2 bags of rice") read as support |
+| 15 fresh narrations, after fixing those, 16 Dec | 15 | **93.3%** in every run. The remaining miss: a shared cost ("our group assignment printing") read as income |
 
-What this means in practice: the AI only sees lines the rules can't decide, every label can be changed with one tap, and unanswered lines count as income so the estimate never under-reports. Results: `evidence/ai-accuracy-*.json`. Reproduce with `npm run eval:demo` (needs the dev server and `ANTHROPIC_API_KEY`; costs a fraction of a cent). Small, self-labelled sets: treat these as a sanity check, not a benchmark.
+In practice:
+- The AI only sees lines the rules can't decide.
+- Every label can be changed.
+- Unanswered lines count as income, so the estimate never under-reports.
+- On the demo statements and sample PDFs, no real income was marked "not income" in any run.
+
+Results are in `evidence/ai-accuracy-*.json`. Reproduce them with `npm run eval:demo` (needs the dev server and `ANTHROPIC_API_KEY`; costs a fraction of a cent). These are small, self-labelled sets: treat them as a sanity check, not a benchmark.
+
+## Tested by five testers
+
+On 16 Dec 2026 five testers worked through the app with fictional data, each in a different role:
+- an employee with side freelance work
+- a person with several bank accounts and crypto
+- a mobile and Pidgin user
+- a market trader
+- an edge-case hunter
+
+Their findings were fixed on 17 Dec (#12): dollar statements, pasted alerts with blank lines, crypto sales, overlapping statements, PAYE "not sure", name masking, traders' supplier costs, relief values, and more. Each finding has a regression test in `lib/findings.test.ts`.
 
 ## Honest limits
 
-- An estimate, not tax advice. The government has acknowledged errors in the new tax acts and is preparing a corrective finance law.
-- Rules for foreign income depend on residency; residents are taxed on worldwide income converted at the CBN rate on the date received (including earnings still held in USD/GBP wallets), with credit for foreign tax paid.
-- Rent relief (20% up to ₦500,000) applies to tenants only, with rent receipts or a tenancy agreement.
-- PDF (including password-protected), Excel (`.xlsx`), HTML `.xls`, CSV, and pasted credit alerts are supported. Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, not on every bank's real template.
+- **An estimate, not tax advice.** The government has acknowledged errors in the new tax acts and is preparing a corrective finance law.
+- **Foreign income.** Residents are taxed on worldwide income, converted at the official CBN rate for the period, with credit for foreign tax paid. You enter the rate; the app does not fetch it.
+- **Traders.** Supplier and stock payments count as business costs, but there is no separate cost-of-goods mode yet.
+- **PAYE estimate.** It grosses up the salary that landed, without the reliefs your employer may have applied. Use your payslips when you have them.
+- **Not handled yet:** rent paid for several years at once is not split per year; late-filing penalties are mentioned but not calculated.
+- **Files.** Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, not on every bank's real template.
+- **State revenue services.** Names are given exactly for Kwara, Lagos, FCT, Oyo, Ogun and Rivers. For other states the app says "the State revenue service" and gives no portal links, because none were verified.
 
 ## Sources
 
-- PwC Worldwide Tax Summaries — Nigeria: [Taxes on personal income](https://taxsummaries.pwc.com/nigeria/individual/taxes-on-personal-income), [Deductions](https://taxsummaries.pwc.com/nigeria/individual/deductions), [Tax administration](https://taxsummaries.pwc.com/nigeria/individual/tax-administration), [Sample calculation](https://taxsummaries.pwc.com/nigeria/individual/sample-personal-income-tax-calculation) (reviewed 29 May 2026).
-- ICIR — [Nigerians are writing "gift" on bank transfers to evade tax](https://www.icirnigeria.org/nigerians-are-writing-gift-on-bank-transfers-to-evade-tax-why-it-wont-work/).
+- PwC Worldwide Tax Summaries, Nigeria (reviewed 29 May 2026): [Taxes on personal income](https://taxsummaries.pwc.com/nigeria/individual/taxes-on-personal-income), [Deductions](https://taxsummaries.pwc.com/nigeria/individual/deductions), [Tax administration](https://taxsummaries.pwc.com/nigeria/individual/tax-administration), [Sample calculation](https://taxsummaries.pwc.com/nigeria/individual/sample-personal-income-tax-calculation), [Overview](https://taxsummaries.pwc.com/nigeria/individual).
+- allAfrica, [50 tax reliefs and exemptions](https://allafrica.com/stories/202511040069.html), including the minimum-wage exemption.
+- Techpoint, [Remote tech workers and tax in Nigeria](https://techpoint.africa/guide/remote-tech-tax-nigeria/), on the official CBN rate for foreign earnings.
+- ICIR, [Nigerians are writing "gift" on bank transfers to evade tax](https://www.icirnigeria.org/nigerians-are-writing-gift-on-bank-transfers-to-evade-tax-why-it-wont-work/).
 
 ## Run locally
 
@@ -68,25 +129,35 @@ npm run dev            # http://localhost:3000
 npm run verify         # lint + typecheck + tests + build
 ```
 
-Requires Node.js 20.9 or newer (`.nvmrc` pins 22). CI runs the same `verify` steps on every push and pull request.
+This needs Node.js 20.9 or newer (`.nvmrc` pins 22). CI runs the same `verify` steps on every push and pull request.
 
 ## Project structure
 
 ```text
-app/          layout, page, icon and link-preview image
-components/   screens: home, add statement, sort, reliefs, tax receipt
-lib/          tax engine, parsers, rules, redaction, samples (+ *.test.ts)
+app/              page, privacy page, /api/classify, icon and link-preview image
+components/       screens (home, add statement, sorting machine, sort, reliefs, receipt), motion, Pidgin switch
+lib/              tax engine, parsers, rules, account matching, reliefs, redaction, exports (+ *.test.ts)
+evals/            AI accuracy evals with hand-written expected labels
+evidence/         recorded eval and live API results
+public/samples/   fictional sample statements
+scripts/          sample PDF generator, pdf.js worker copy
 ```
 
 ## Credits
 
-Next.js, React, Tailwind CSS, Lucide, html-to-image, Vitest. Built with help from Claude Code (Anthropic) and Google Antigravity. All code written during the hackathon (from 16 Dec 2026).
+Built with Next.js, React, Tailwind CSS, pdf.js (`pdfjs-dist`), the Anthropic SDK (Claude Haiku 5.5), Zod, Lucide, html-to-image and Vitest; sample PDFs are made with PDFKit.
+
+Built with help from Claude Code (Anthropic) and Google Antigravity. All code was written during the hackathon (from 16 Dec 2026).
 
 ## What's next
 
-- Ready-to-copy summaries for State IRS e-filing portals.
-- WhatsApp alerts → monthly set-aside reminders.
-- Pidgin, Yorùbá and Hausa explanations.
+- An "old law vs Nigeria Tax Act" line on the receipt.
+- Remembered sender rules ("Mama = not income").
+- A printable computation sheet for State IRS, with verified portal links for every state.
+- CBN rates fetched automatically for dollar statements.
+- A trader mode with turnover and cost of goods.
+- A monthly mode with set-aside reminders.
+- Yorùbá and Hausa.
 
 ## License
 
