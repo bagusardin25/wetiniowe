@@ -19,7 +19,9 @@ type Filter = "all" | Category;
 type Toast = { text: string; similarIds: string[]; category: Category; applied: boolean };
 
 const CATEGORY_WORD: Record<Category, string> = { income: "income", not_income: "not income", unsure: "unsure" };
-const TOAST_MS = 5500;
+// A plain confirmation goes quickly; one that offers "Apply to N similar" stays long enough to use.
+const TOAST_MS = 4000;
+const TOAST_OFFER_MS = 8000;
 
 /**
  * Row order: lines that still need an answer first, then the ones the rules couldn't
@@ -217,7 +219,8 @@ export default function SortView({
   const [holdToast, setHoldToast] = useState(false);
   useEffect(() => {
     if (!toast || holdToast) return;
-    const id = setTimeout(() => setToast(null), TOAST_MS);
+    const offer = !toast.applied && toast.similarIds.length > 0;
+    const id = setTimeout(() => setToast(null), offer ? TOAST_OFFER_MS : TOAST_MS);
     return () => clearTimeout(id);
   }, [toast, holdToast]);
 
@@ -261,13 +264,7 @@ export default function SortView({
     ["not_income", tr("Not income"), t.counts.not_income],
   ];
 
-  const toastBar = (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex justify-center px-4 lg:top-auto lg:bottom-6"
-    >
-      {toast && (
+  const toastCard = toast && (
         <div
           key={toast.text}
           onPointerEnter={() => setHoldToast(true)}
@@ -303,7 +300,16 @@ export default function SortView({
             <X className="size-4" aria-hidden />
           </button>
         </div>
-      )}
+  );
+  // Phones: fixed at the top, clear of the cards and the sticky Next button.
+  // Desktop: over the summary in the sticky sidebar, so it never sits on the list or on a button.
+  const toastBar = (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex justify-center px-4 lg:hidden"
+    >
+      {toastCard}
     </div>
   );
 
@@ -636,6 +642,10 @@ export default function SortView({
           </p>
           {addAccount}
           {footer}
+          {/* Laid over the summary at the top of the sticky sidebar: always on screen, never moves Next. */}
+          <div role="status" aria-live="polite" className="absolute inset-x-0 top-0 z-20">
+            {toastCard}
+          </div>
         </aside>
       </div>
       {/* Portalled: the page's entrance animation would otherwise anchor `fixed` to the page, not the screen. */}

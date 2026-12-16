@@ -65,7 +65,8 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
       {cost > 0 ? (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
           {who === "you" ? t("Would have cost you") : t("Would have cost {who}", { who })}{" "}
-          <span className="marker marker-draw" style={delayStyle(340)}>
+          {/* nowrap: a naira figure never splits, so the highlight cannot leave a stub at a line end */}
+          <span className="marker marker-draw whitespace-nowrap" style={delayStyle(340)}>
             <AnimatedNumber value={inView || reduced ? cost : 0} from={0} format={naira} duration={680} delay={200} />
           </span>
         </h2>
@@ -661,6 +662,7 @@ export default function Receipt({
           sample={isSample}
           today={today}
           t={t}
+          pidgin={lang === "pcm"}
           onClose={() => setShowSheet(false)}
         />
       )}

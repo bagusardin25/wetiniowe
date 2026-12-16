@@ -26,6 +26,9 @@ function dayOfYear(iso: string): number {
  * (₦800k at 0% plus your reliefs) and each higher band. Uses the statement's own dates,
  * before any projection to 12 months.
  */
+// A paper-coloured outline behind chart labels keeps them readable where the income line crosses them.
+const HALO = { stroke: "var(--color-receipt)", strokeWidth: 3, strokeLinejoin: "round" as const, paintOrder: "stroke" };
+
 export default function BandTimeline({
   txns,
   reliefs,
@@ -110,13 +113,13 @@ export default function BandTimeline({
         })}
       >
         <rect className="draw-fade" style={dl(100)} x={PAD.l} y={y(Math.min(first.at, max))} width={w} height={y(0) - y(Math.min(first.at, max))} fill="var(--color-naira-soft)" fillOpacity={0.7} />
-        <text x={W - PAD.r - 4} y={y(0) - 6} fontSize="9" textAnchor="end" fill="var(--color-naira-2)" fontWeight="700">
+        <text x={W - PAD.r - 4} y={y(0) - 6} fontSize="9" textAnchor="end" fill="var(--color-naira-2)" fontWeight="700" {...HALO}>
           {t("0% zone")}
         </text>
         {visible.map((th) => (
           <g key={th.rate}>
             <line className="draw-fade" style={dl(250)} x1={PAD.l} x2={W - PAD.r} y1={y(th.at)} y2={y(th.at)} stroke="var(--color-ink-3)" strokeDasharray="3 3" strokeWidth="1" />
-            <text className="draw-fade" style={dl(250)} x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)">
+            <text className="draw-fade" style={dl(250)} x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)" {...HALO}>
               {Math.round(th.rate * 100)}% {t("from")} {nairaShort(th.at)}
             </text>
           </g>
@@ -147,6 +150,7 @@ export default function BandTimeline({
                 fontSize="9"
                 fontWeight="700"
                 fill="var(--color-stamp)"
+                {...HALO}
               >
                 {shortDate(c.date)}
               </text>

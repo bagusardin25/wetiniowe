@@ -292,7 +292,7 @@ export default function Home({
               <Lock className="size-4" aria-hidden /> {t("Your statement never leaves this browser")}
             </li>
             <li className="flex items-center gap-2">
-              <Sparkles className="size-4" aria-hidden /> {t("AI sees unclear narrations only, numbers and names removed")}
+              <Sparkles className="size-4" aria-hidden /> {t("AI sees unclear narrations only, names and account numbers removed")}
             </li>
             <li>
               <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/privacy">

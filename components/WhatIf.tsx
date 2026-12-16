@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { savingPlan } from "@/lib/dates";
 import { naira, nairaShort, percent } from "@/lib/money";
-import { computeTax, PIT_BANDS } from "@/lib/tax";
+import { computeTax, PIT_BANDS, TAX_YEAR } from "@/lib/tax";
 import type { Details } from "@/lib/types";
 import type { T } from "./i18n";
 import { Reveal } from "./Reveal";
@@ -50,10 +50,11 @@ export default function WhatIf({
     <Reveal as="section" aria-labelledby={`${id}-h`} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("What if")}</p>
       <h2 id={`${id}-h`} className="mt-1 font-display text-xl leading-tight font-extrabold">
-        {t("More work comes in before 31 December?")}
+        {/* After 31 December the 2026 year is closed: ask what a bigger year would have cost. */}
+        {today <= `${TAX_YEAR}-12-31` ? t("More work comes in before 31 December?") : t("What if {year} had been a bigger year?", { year: TAX_YEAR })}
       </h2>
       <label htmlFor={id} className="mt-3 flex items-baseline justify-between gap-3 text-sm">
-        <span>{t("Extra income this year")}</span>
+        <span>{today <= `${TAX_YEAR}-12-31` ? t("Extra income this year") : t("Extra income in {year}", { year: TAX_YEAR })}</span>
         <output htmlFor={id} className="font-mono text-lg font-bold tabular-nums">
           +{naira(extra)}
         </output>

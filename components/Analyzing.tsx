@@ -51,7 +51,7 @@ export default function Analyzing({ summary, onDone, onBack }: { summary: Analys
     {
       key: "ai",
       label: summary.aiLines
-        ? t("Sending {n} unclear lines to AI, numbers removed", { n: summary.aiLines })
+        ? t("Sending {n} unclear lines to AI, names and account numbers removed", { n: summary.aiLines })
         : t("Nothing unclear left for AI"),
       result: null,
     },
