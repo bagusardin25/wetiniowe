@@ -32,7 +32,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 | Tax engine and tests | real — `lib/tax.ts`, `lib/estimate.ts`, tests in `lib/*.test.ts` |
 | Excel, CSV and alert parsing | real — `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency browser `.xlsx`, HTML `.xls`, CSV with preamble/BOM, GTBank Remarks, Kuda `To / From`, signed amounts, SMS/push alerts) |
 | Sample statements (3 personas) | **sample data**, made up for the demo |
-| AI suggestions for unclear narrations | real route: `app/api/classify/route.ts` + `lib/classify-ai.ts` (Claude Haiku 5.5, structured output, tested validation and sanitising). The live site uses the labelled demo stand-in until `ANTHROPIC_API_KEY` and `NEXT_PUBLIC_USE_MOCK=false` are set. |
+| AI suggestions for unclear narrations | **live**: `app/api/classify/route.ts` + `lib/classify-ai.ts`, Claude Haiku 5.5 on Vercel. Evidence: `evidence/classify-live-production-2026-12-16.json` (7 of 7 labels as expected, HTTP 200 in 3.7 s, about $0.0004 per request) |
 
 ## Honest limits
 
