@@ -9,6 +9,7 @@ const WARNINGS: [RegExp, string, string[]][] = [
   [/^1 line was already in another statement \(the dates overlap\), so it is counted once\.$/, "1 line was already in another statement (the dates overlap), so it is counted once.", []],
   [/^(\d+) lines were already in another statement \(the dates overlap\), so they are counted once\.$/, "{n} lines were already in another statement (the dates overlap), so they are counted once.", ["n"]],
   [/^Converted (.+)\.$/, "Converted {what}.", ["what"]],
+  [/^We skipped (\d+) alerts you pasted twice\.$/, "We skipped {n} alerts you pasted twice.", ["n"]],
 ];
 
 /** A parser warning or upload error in the chosen language. */

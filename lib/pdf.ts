@@ -93,7 +93,8 @@ export async function parseStatementPdf(
   if (!parsed.txns.length && !parsed.outflows.length) {
     parsed.warnings = [
       "We opened the PDF but couldn't find a table of dates and credit amounts in it.",
-      ...parsed.warnings.filter((w) => !/couldn't find/.test(w)),
+      // "We found the columns but no money coming in" would contradict the line above.
+      ...parsed.warnings.filter((w) => !/couldn't find|no money coming in/.test(w)),
     ];
   }
   return { ...parsed, method };
