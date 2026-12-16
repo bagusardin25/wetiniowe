@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in WetinIOwe looks wrong (a statement that won't read, a label or a tax figure that seems off)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste your real bank statement, account numbers or phone numbers here.** Describe the layout or share a made-up row instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Reading a statement (CSV / Excel / pasted alerts)
+        - Sorting income vs not income
+        - Rent and reliefs
+        - Tax receipt figures
+        - Share card or copy figures
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: "Uploaded a Kuda CSV export; the credit column was read as debit…"
+    validations:
+      required: true
+  - type: input
+    id: bank
+    attributes:
+      label: Bank or app the statement came from (if relevant)
+      placeholder: Kuda, OPay, Moniepoint, GTBank…
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Android 14, Chrome 131
