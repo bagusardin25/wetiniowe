@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { computeTax, rentRelief } from "./tax";
+
+const base = {
+  grossIncome: 0,
+  annualRent: 0,
+  pensionAnnual: 0,
+  nhfAnnual: 0,
+  nhisAnnual: 0,
+  lifeInsuranceAnnual: 0,
+  mortgageInterestAnnual: 0,
+  businessExpensesAnnual: 0,
+};
+
+describe("computeTax — Nigeria Tax Act 2025 bands", () => {
+  it("matches PwC's published worked example (₦25m income, ₦2m rent, 8% pension)", () => {
+    // https://taxsummaries.pwc.com/nigeria/individual/sample-personal-income-tax-calculation
+    const r = computeTax({ ...base, grossIncome: 25_000_000, annualRent: 2_000_000, pensionAnnual: 2_000_000 });
+    expect(r.reliefs.rentRelief).toBe(400_000);
+    expect(r.reliefs.total).toBe(2_400_000);
+    expect(r.taxableIncome).toBe(22_600_000);
+    expect(r.bands.map((b) => b.tax)).toEqual([0, 330_000, 1_620_000, 2_226_000, 0, 0]);
+    expect(r.totalTax).toBe(4_176_000);
+  });
+
+  it("charges nothing on the first ₦800,000", () => {
+    expect(computeTax({ ...base, grossIncome: 800_000 }).totalTax).toBe(0);
+  });
+
+  it("charges 15% on income just above ₦800,000", () => {
+    expect(computeTax({ ...base, grossIncome: 1_000_000 }).totalTax).toBe(30_000);
+  });
+
+  it("applies the 25% band above ₦50m", () => {
+    const r = computeTax({ ...base, grossIncome: 60_000_000 });
+    expect(r.totalTax).toBe(0 + 330_000 + 1_620_000 + 2_730_000 + 5_750_000 + 2_500_000);
+  });
+
+  it("never taxes below zero when reliefs exceed income", () => {
+    const r = computeTax({ ...base, grossIncome: 500_000, annualRent: 3_000_000, businessExpensesAnnual: 400_000 });
+    expect(r.taxableIncome).toBe(0);
+    expect(r.totalTax).toBe(0);
+    expect(r.effectiveRate).toBe(0);
+  });
+
+  it("monthly set-aside covers the annual tax", () => {
+    const r = computeTax({ ...base, grossIncome: 7_300_000 });
+    expect(r.monthlySetAside * 12).toBeGreaterThanOrEqual(r.totalTax);
+  });
+});
+
+describe("rentRelief", () => {
+  it("is 20% of rent", () => expect(rentRelief(1_000_000)).toBe(200_000));
+  it("is capped at ₦500,000", () => expect(rentRelief(5_000_000)).toBe(500_000));
+  it("ignores negative input", () => expect(rentRelief(-10)).toBe(0));
+});

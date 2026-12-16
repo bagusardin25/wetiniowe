@@ -1,0 +1,115 @@
+// Shared contract between the UI, the rules, the tax engine and /api/classify.
+
+export type Category = "income" | "not_income" | "unsure";
+
+export type Reason =
+  | "platform_payout" // Payoneer, Upwork, Grey, Deel, Raenest...
+  | "salary"
+  | "client_payment"
+  | "creator_payout" // brand deals, TikTok, Selar, YouTube
+  | "family_support"
+  | "self_transfer" // between your own accounts or savings apps
+  | "refund_reversal"
+  | "loan"
+  | "ajo_payout"
+  | "gift_label_on_business" // "gift" written on a payment from a business
+  | "unknown";
+
+export type LabelSource = "rule" | "ai" | "user";
+
+/** One money-in line from a statement. Amounts are in naira. */
+export interface Txn {
+  id: string;
+  date: string; // ISO yyyy-mm-dd
+  narration: string;
+  amount: number; // positive naira
+}
+
+export interface ClassifiedTxn extends Txn {
+  category: Category;
+  reason: Reason;
+  confidence: number; // 0..1
+  source: LabelSource;
+  explanation: string;
+}
+
+/** POST /api/classify request (narrations already redacted in the browser). */
+export interface ClassifyRequest {
+  items: { id: string; narration: string; amount: number }[];
+}
+
+/** POST /api/classify response. */
+export interface ClassifyResponse {
+  results: {
+    id: string;
+    category: Category;
+    reason: Reason;
+    confidence: number;
+    explanation: string;
+  }[];
+}
+
+export interface StatementPeriod {
+  from: string; // ISO
+  to: string; // ISO
+  months: number; // rounded, at least 1
+}
+
+export interface ParseResult {
+  txns: Txn[];
+  period: StatementPeriod | null;
+  skippedDebits: number;
+  warnings: string[];
+}
+
+export type StateCode = "KW" | "LA" | "FC" | "OY" | "OG" | "RI" | "OTHER";
+
+/** What the user tells us on the details screen. All annual naira amounts. */
+export interface Details {
+  state: StateCode;
+  annualRent: number;
+  pensionAnnual: number;
+  nhfAnnual: number;
+  nhisAnnual: number;
+  lifeInsuranceAnnual: number;
+  mortgageInterestAnnual: number;
+  businessExpensesAnnual: number;
+  projectToFullYear: boolean;
+}
+
+export interface TaxInput {
+  grossIncome: number;
+  annualRent: number;
+  pensionAnnual: number;
+  nhfAnnual: number;
+  nhisAnnual: number;
+  lifeInsuranceAnnual: number;
+  mortgageInterestAnnual: number;
+  businessExpensesAnnual: number;
+}
+
+export interface BandLine {
+  label: string; // e.g. "Next ₦2.2m"
+  rate: number; // 0.15
+  amountInBand: number;
+  tax: number;
+}
+
+export interface TaxResult {
+  grossIncome: number;
+  reliefs: {
+    rentRelief: number;
+    pension: number;
+    nhf: number;
+    nhis: number;
+    lifeInsurance: number;
+    mortgageInterest: number;
+    businessExpenses: number;
+    total: number;
+  };
+  taxableIncome: number;
+  bands: BandLine[];
+  totalTax: number;
+  effectiveRate: number; // totalTax / grossIncome (0 when no income)
+  monthlySetAside: number;
+}
