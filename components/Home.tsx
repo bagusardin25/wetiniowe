@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, CalendarClock, FileUp, Lock, ReceiptText } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { classifyAll, totalsOf } from "@/lib/classify";
 import { daysUntilDeadline } from "@/lib/dates";
 import { nairaShort } from "@/lib/money";
@@ -56,7 +56,10 @@ export default function Home({
           {days === null ? "File your 2026 tax by 31 March 2027" : `${days} days to file your 2026 tax · 31 Mar 2027`}
         </p>
         <h1 className="mt-5 font-display text-[2.7rem] leading-[0.98] font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
-          Your inflow no be your <span className="marker">income.</span>
+          Your inflow no be your{" "}
+          <span className="marker marker-draw" style={{ "--delay": "160ms" } as CSSProperties}>
+            income.
+          </span>
         </h1>
         <p className="mt-4 text-lg leading-relaxed text-ink-2">
           Since January, people dey fear say every transfer go get tax. It won&apos;t. Drop your bank statement and see
