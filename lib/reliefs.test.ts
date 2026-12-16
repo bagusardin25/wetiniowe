@@ -154,4 +154,12 @@ describe("rent from money out", () => {
     expect(defaultOff(alone)).toEqual([]);
     expect(applyFound(DEFAULT_DETAILS, alone, () => true).annualRent).toBe(900_000);
   });
+
+  it("leaves gear bought once (a ring light) unticked, but keeps software and internet ticked", () => {
+    const gear = detectReliefs([out("2026-03-02", "JUMIA RING LIGHT", 72_000), out("2026-03-05", "CANVA PRO SUBSCRIPTION", 12_000)], null);
+    const ring = gear.find((g) => /RING LIGHT/.test(g.label))!;
+    const canva = gear.find((g) => /CANVA/.test(g.label))!;
+    expect(defaultOff(gear)).toContain(ring.key);
+    expect(defaultOff(gear)).not.toContain(canva.key);
+  });
 });

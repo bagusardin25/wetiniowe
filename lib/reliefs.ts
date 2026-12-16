@@ -135,11 +135,15 @@ export function detectReliefs(outflows: Txn[], period: StatementPeriod | null, p
  */
 export function defaultOff(groups: FoundGroup[]): string[] {
   const sureRent = groups.some((g) => g.field === "annualRent" && !g.likely);
-  return groups.filter((g) => (sureRent && g.likely) || (g.field === "businessExpensesAnnual" && MIXED_USE.test(g.label.toUpperCase()))).map((g) => g.key);
+  return groups
+    .filter((g) => (sureRent && g.likely) || (g.field === "businessExpensesAnnual" && (MIXED_USE.test(g.label.toUpperCase()) || EQUIPMENT.test(g.label.toUpperCase()))))
+    .map((g) => g.key);
 }
 
 // Phone data is mostly personal too: the user ticks it if it was for work.
 const MIXED_USE = /\b(MOBILE DATA|DATA BUNDLE|DATA SUB|MTN|AIRTEL|GLO|9MOBILE|AIRTIME)\b/;
+// Gear bought once and kept for years (a ring light, a camera) is an asset, not a yearly cost: it starts unticked.
+const EQUIPMENT = /\b(RING ?LIGHT|TRIPOD|MICROPHONE|MIC|CAMERA|GIMBAL|LENS|MONITOR|LAPTOP|PHONE)\b/;
 
 /**
  * What the ticked groups take off taxable income: rent counts at 20% (up to ₦500k);

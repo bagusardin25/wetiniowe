@@ -25,6 +25,8 @@ export { DEFAULT_DETAILS };
 export type Step = "home" | "add" | "sort" | "details" | "receipt";
 /** `sample` marks one of the fictional statement files from public/samples/. */
 export type Source = { kind: "sample"; persona: Persona } | { kind: "file"; name: string; sample?: boolean } | { kind: "paste" };
+const FOREIGN_PAY = /\b(GREY|PAYONEER|DEEL|REMOTE\.?COM|WISE|RAENEST|GEEGPAY|CLEVA|LEMFI|OYSTER|RIVERMATE|USD|GBP|EUR)\b/;
+
 export type AiStatus = "idle" | "loading" | "done" | "error";
 export type Loaded = { parsed: ParseResult; src: Source };
 
@@ -102,12 +104,15 @@ export default function WetinApp() {
   );
 
   // Salary that may have had PAYE taken out already, for the question on the reliefs screen.
+  // (FOREIGN_PAY: the platforms and words that mean the employer is abroad.)
   const salary = useMemo(() => {
     const lines = salaryLines(txns);
     const total = lines.reduce((s, t) => s + t.amount, 0);
     const months = period?.months ?? 12;
     const factor = details.projectToFullYear && months < 12 ? 12 / months : 1;
-    return { count: lines.length, total, estimate: estimatePaye(total * factor) };
+    // Salary paid from abroad (through Grey, Payoneer, Deel…) has no Nigerian PAYE taken out.
+    const foreign = lines.length > 0 && lines.every((t) => t.reason === "platform_payout" || FOREIGN_PAY.test(t.narration.toUpperCase()));
+    return { count: lines.length, total, estimate: estimatePaye(total * factor), foreign };
   }, [txns, period, details.projectToFullYear]);
 
   // Crypto sales counted as income (including unanswered ones, which count to be safe): ask what they cost.
@@ -170,7 +175,10 @@ export default function WetinApp() {
           const r = byId.get(t.id);
           // Keep the rule's own explanation when the AI can't decide either.
           if (!r || t.source !== "rule" || t.category !== "unsure" || r.category === "unsure") return t;
-          return { ...t, category: r.category, reason: r.reason, confidence: r.confidence, explanation: r.explanation, source: "ai" };
+          // "Gift" written on a business payment keeps that label when the AI agrees it is income,
+          // so the same line reads the same in every sample.
+          const reason = t.reason === "gift_label_on_business" && r.category === "income" ? t.reason : r.reason;
+          return { ...t, category: r.category, reason, confidence: r.confidence, explanation: r.explanation, source: "ai" };
         }),
       );
       setAi("done");
@@ -473,6 +481,7 @@ export default function WetinApp() {
           onRemember={setRemember}
           onBack={back}
           onStartOver={startOver}
+          mixedSample={accounts.some((a) => isSampleSrc(a.source)) && !accounts.every((a) => isSampleSrc(a.source))}
         />
       )}
     </main>

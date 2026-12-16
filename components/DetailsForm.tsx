@@ -166,7 +166,7 @@ function MoneyField({
   );
 }
 
-type Salary = { count: number; total: number; estimate: number };
+type Salary = { count: number; total: number; estimate: number; foreign?: boolean };
 
 /** Salary usually lands after the employer took PAYE. Ask, and credit what was taken. */
 function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; details: Details; onChange: (d: Details) => void; t: T }) {
@@ -198,6 +198,11 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
               : t("We found {n} salary payments ({amount}).", { n: salary.count, amount: naira(salary.total) })}{" "}
             {t("Tax your employer already paid for you is taken off what you still owe.")}
           </p>
+          {salary.foreign && (
+            <p className="mt-1.5 rounded-lg bg-amber-soft px-2.5 py-1.5 text-sm text-amber">
+              {t("Paid from abroad through Grey, Payoneer, Deel or Wise? A foreign employer doesn't take Nigerian PAYE, so the answer is usually No.")}
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={t("Did your employer already take tax (PAYE) from this salary?")}>
