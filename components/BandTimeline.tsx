@@ -1,16 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
 import { buildTimeline } from "@/lib/timeline";
 import type { ClassifiedTxn } from "@/lib/types";
 import type { T } from "./i18n";
+import { Reveal } from "./Reveal";
 
 const W = 340;
 const H = 200;
 const PAD = { l: 8, r: 8, t: 14, b: 24 };
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const DRAW_AT = 350; // ms after the card shows
+const DRAW_MS = 1300; // matches .draw-line
+const dl = (ms: number) => ({ "--delay": `${Math.round(ms)}ms` }) as CSSProperties;
 
 function dayOfYear(iso: string): number {
   const y = +iso.slice(0, 4);
@@ -59,9 +63,11 @@ export default function BandTimeline({
   const cross = tl.crossings[0];
   const second = tl.crossings[1];
   const yours = who === "you";
+  // When the drawing line reaches a date (the stroke follows the calendar left to right, near enough).
+  const reach = (iso: string) => DRAW_AT + (Math.min(365, Math.max(0, dayOfYear(iso))) / 365) * DRAW_MS;
 
   return (
-    <section aria-labelledby="timeline" className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
+    <Reveal as="section" aria-labelledby="timeline" className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("Your year, line by line")}</p>
       <h2 id="timeline" className="mt-1 font-display text-xl leading-tight font-extrabold">
         {cross
@@ -85,26 +91,39 @@ export default function BandTimeline({
           level: naira(first.at),
         })}
       >
-        <rect x={PAD.l} y={y(Math.min(first.at, max))} width={w} height={y(0) - y(Math.min(first.at, max))} fill="var(--color-naira-soft)" opacity="0.7" />
+        <rect className="draw-fade" style={dl(100)} x={PAD.l} y={y(Math.min(first.at, max))} width={w} height={y(0) - y(Math.min(first.at, max))} fill="var(--color-naira-soft)" fillOpacity={0.7} />
         <text x={W - PAD.r - 4} y={y(0) - 6} fontSize="9" textAnchor="end" fill="var(--color-naira-2)" fontWeight="700">
           {t("0% zone")}
         </text>
         {visible.map((th) => (
           <g key={th.rate}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(th.at)} y2={y(th.at)} stroke="var(--color-ink-3)" strokeDasharray="3 3" strokeWidth="1" />
-            <text x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)">
+            <line className="draw-fade" style={dl(250)} x1={PAD.l} x2={W - PAD.r} y1={y(th.at)} y2={y(th.at)} stroke="var(--color-ink-3)" strokeDasharray="3 3" strokeWidth="1" />
+            <text className="draw-fade" style={dl(250)} x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)">
               {Math.round(th.rate * 100)}% {t("from")} {nairaShort(th.at)}
             </text>
           </g>
         ))}
-        <path d={area} fill="var(--color-ink)" opacity="0.06" />
-        <path d={d} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
+        {/* fillOpacity, not opacity: the fade-in animates opacity. */}
+        <path className="draw-fade" style={dl(1300)} d={area} fill="var(--color-ink)" fillOpacity={0.06} />
+        {/* The year draws itself left to right; each band crossing pops as the line reaches it. */}
+        <path className="draw-line" style={dl(DRAW_AT)} pathLength={1} d={d} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
         {tl.crossings
           .filter((c) => c.threshold < max)
           .map((c) => (
             <g key={c.rate}>
-              <circle cx={x(c.date)} cy={y(c.threshold)} r="4.5" fill="var(--color-stamp)" stroke="var(--color-receipt)" strokeWidth="1.5" />
+              <circle
+                className="dot-pop"
+                style={dl(reach(c.date))}
+                cx={x(c.date)}
+                cy={y(c.threshold)}
+                r="4.5"
+                fill="var(--color-stamp)"
+                stroke="var(--color-receipt)"
+                strokeWidth="1.5"
+              />
               <text
+                className="draw-fade"
+                style={dl(reach(c.date))}
                 x={Math.min(W - PAD.r - 30, x(c.date) + 6)}
                 y={y(c.threshold) + 12}
                 fontSize="9"
@@ -115,7 +134,7 @@ export default function BandTimeline({
               </text>
             </g>
           ))}
-        <circle cx={x(tl.points[tl.points.length - 1].date)} cy={y(level)} r="3" fill="var(--color-ink)" />
+        <circle className="dot-pop" style={dl(DRAW_AT + DRAW_MS)} cx={x(tl.points[tl.points.length - 1].date)} cy={y(level)} r="3" fill="var(--color-ink)" />
         {MONTHS.map((m, i) => (
           <text key={i} x={PAD.l + ((i + 0.5) / 12) * w} y={H - 8} fontSize="8.5" textAnchor="middle" fill="var(--color-ink-3)">
             {m}
@@ -126,6 +145,6 @@ export default function BandTimeline({
       {projectedFrom && (
         <p className="mt-1 text-xs text-ink-3">{t("From the {n} months in your statement, before projecting to a full year.", { n: projectedFrom })}</p>
       )}
-    </section>
+    </Reveal>
   );
 }

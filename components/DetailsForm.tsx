@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, BriefcaseBusiness, Info, ScanSearch, TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, parseTypedAmount } from "@/lib/money";
 import { RELIEF_FIELD_LABEL, type FoundGroup, type ReliefField } from "@/lib/reliefs";
@@ -9,6 +9,7 @@ import { STATES } from "@/lib/states";
 import { rentRelief } from "@/lib/tax";
 import type { Details, StatementPeriod } from "@/lib/types";
 import { useT, type T } from "./i18n";
+import { AnimatedNumber } from "./motion";
 import { Button, TopBar } from "./ui";
 
 const FIELD_HINT: Record<ReliefField, string> = {
@@ -23,8 +24,13 @@ const FIELD_HINT: Record<ReliefField, string> = {
 function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: string[]; onToggle: (key: string, on: boolean) => void; t: T }) {
   const fields = [...new Set(found.map((g) => g.field))];
   const used = found.filter((g) => !off.includes(g.key)).reduce((s, g) => s + g.annual, 0);
+  const order = new Map(found.map((g, i) => [g.key, i]));
   return (
-    <section aria-labelledby="found" className="animate-rise rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
+    <section
+      aria-labelledby="found"
+      className="enter rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]"
+      style={{ "--base": "80ms" } as CSSProperties}
+    >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-naira-soft text-naira-2">
           <ScanSearch className="size-5" aria-hidden />
@@ -33,8 +39,12 @@ function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: s
           <h2 id="found" className="font-display text-lg leading-tight font-bold">
             {t("Found in your money out")}
           </h2>
-          <p className="text-sm text-ink-2">
-            {t("We read what left your account and filled in these reliefs: {amount} in all. Untick anything that isn't right.", { amount: naira(used) })}
+          <p className="text-sm text-ink-2">{t("We read what left your account and filled in these reliefs. Untick anything that isn't right.")}</p>
+          <p className="mt-1.5 font-mono text-sm">
+            <span className="marker font-bold">
+              <AnimatedNumber value={used} from={0} format={naira} duration={900} delay={300} />
+            </span>{" "}
+            <span className="text-ink-3">{t("in reliefs")}</span>
           </p>
         </div>
       </div>
@@ -50,7 +60,7 @@ function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: s
                   const on = !off.includes(g.key);
                   const dates = g.lines.map((l) => l.date).sort();
                   return (
-                    <li key={g.key}>
+                    <li key={g.key} className="enter" style={{ "--i": order.get(g.key) ?? 0, "--base": "260ms", "--step": "70ms" } as CSSProperties}>
                       <label
                         className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 p-2.5 transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-naira ${
                           on ? "border-naira/50 bg-naira-soft/40" : "border-ink/10 bg-paper/60"
@@ -95,27 +105,35 @@ function MoneyField({
   value,
   onChange,
   suffix = "per year",
+  filled = false,
 }: {
   label: string;
   hint?: string;
   value: number;
   onChange: (n: number) => void;
   suffix?: string;
+  /** The app filled this in (from the statement): flash it like a highlighter when it shows. */
+  filled?: boolean;
 }) {
   const id = useId();
   const [text, setText] = useState(value ? value.toLocaleString("en-NG") : "");
+  const [flash, setFlash] = useState(filled && value > 0 ? 1 : 0);
   // Follow changes made elsewhere (a found relief ticked on or off) without fighting the typing.
   const [shown, setShown] = useState(value);
   if (value !== shown) {
     setShown(value);
-    if (parseTypedAmount(text) !== value) setText(value ? value.toLocaleString("en-NG") : "");
+    if (parseTypedAmount(text) !== value) {
+      setText(value ? value.toLocaleString("en-NG") : "");
+      setFlash(flash + 1);
+    }
   }
   return (
     <div>
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
-      <div className="mt-1.5 flex items-center rounded-xl border-2 border-ink/20 bg-receipt focus-within:border-naira">
+      <div className="relative mt-1.5 flex items-center rounded-xl border-2 border-ink/20 bg-receipt focus-within:border-naira">
+        {flash > 0 && <span key={flash} className="fill-flash pointer-events-none absolute inset-0 rounded-[10px]" aria-hidden />}
         <span className="pl-4 font-mono text-ink-3" aria-hidden>
           ₦
         </span>
@@ -152,7 +170,7 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
   const pick = (a: "yes" | "no") =>
     onChange({ ...details, payeAnswer: a, payeAnnual: a === "yes" ? details.payeAnnual || salary.estimate : 0 });
   return (
-    <section aria-labelledby="paye" className="rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
+    <section aria-labelledby="paye" className="enter rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-soft text-amber">
           <BriefcaseBusiness className="size-5" aria-hidden />
@@ -192,6 +210,7 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
       {answer === "yes" ? (
         <div className="mt-4">
           <MoneyField
+            filled
             label={t("PAYE taken in 2026")}
             suffix={t("per year")}
             value={details.payeAnnual ?? 0}
@@ -237,9 +256,10 @@ export default function DetailsForm({
   const pensionOn = pensionChoice ?? details.pensionAnnual > 0;
   const months = period?.months ?? 12;
   const moreFound = found.some((g) => ["nhfAnnual", "nhisAnnual", "lifeInsuranceAnnual"].includes(g.field));
+  const foundFields = new Set(found.filter((g) => !foundOff.includes(g.key)).map((g) => g.field));
 
   return (
-    <div className="animate-rise space-y-6">
+    <div className="animate-page space-y-6">
       <TopBar onBack={onBack} step={3} title={t("Rent & reliefs")} />
 
       {salary.count > 0 && <PayeQuestion salary={salary} details={details} onChange={onChange} t={t} />}
@@ -272,6 +292,7 @@ export default function DetailsForm({
       </fieldset>
 
       <MoneyField
+        filled={foundFields.has("annualRent")}
         label={t("Rent you pay")}
         value={details.annualRent}
         onChange={(n) => set("annualRent", n)}
@@ -280,6 +301,7 @@ export default function DetailsForm({
       />
 
       <MoneyField
+        filled={foundFields.has("businessExpensesAnnual")}
         label={t("Work costs (optional)")}
         value={details.businessExpensesAnnual}
         onChange={(n) => set("businessExpensesAnnual", n)}
@@ -305,7 +327,7 @@ export default function DetailsForm({
         </label>
         {pensionOn && (
           <div className="mt-4">
-            <MoneyField label={t("Pension contributions")} suffix={t("per year")} value={details.pensionAnnual} onChange={(n) => set("pensionAnnual", n)} />
+            <MoneyField filled={foundFields.has("pensionAnnual")} label={t("Pension contributions")} suffix={t("per year")} value={details.pensionAnnual} onChange={(n) => set("pensionAnnual", n)} />
           </div>
         )}
       </div>

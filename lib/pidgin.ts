@@ -129,8 +129,9 @@ export const PIDGIN: Record<string, string> = {
 
   // Reliefs
   "Found in your money out": "We find am for the money wey comot",
-  "We read what left your account and filled in these reliefs: {amount} in all. Untick anything that isn't right.":
-    "We read wetin comot from your account and fill these reliefs: {amount} in all. Untick anything wey no correct.",
+  "We read what left your account and filled in these reliefs. Untick anything that isn't right.":
+    "We read wetin comot from your account and fill these reliefs. Untick anything wey no correct.",
+  "in reliefs": "for reliefs",
   "projected to 12 months": "we stretch am to 12 months",
   "Rent for the home you live in. Keep the receipt or tenancy agreement.": "Rent for the house wey you dey live. Keep the receipt or tenancy agreement.",
   "Contributions to your RSA or micro pension.": "Wetin you contribute to your RSA or micro pension.",
@@ -242,4 +243,19 @@ export const PIDGIN: Record<string, string> = {
   "Pay {tax} by 31 March 2027.": "Pay {tax} before 31 March 2027.",
   "Your top band would be {rate}, so set aside {month} a month until 31 March instead.": "Your top band go be {rate}, so dey keep {month} aside every month till 31 March instead.",
   "Your top band would be {rate}.": "Your top band go be {rate}.",
+
+  // Sorting machine and stamps
+  "Sorting your statement…": "We dey sort your statement…",
+  "Done. Opening your sorted list.": "E don finish. We dey open your sorted list.",
+  "Reading {n} lines from your statement": "We dey read {n} lines from your statement",
+  "Reading {n} lines from {a} statements": "We dey read {n} lines from {a} statements",
+  "Matching transfers between your accounts": "We dey match transfers between your accounts",
+  "{n} matched": "{n} don match",
+  "Stamping each line with Nigerian tax rules": "We dey stamp each line with Nigerian tax rules",
+  "Looking for rent, pension and work costs in money out": "We dey find rent, pension and work costs for the money wey comot",
+  "{n} found": "{n} dey",
+  "Sending {n} unclear lines to AI, numbers removed": "We dey send {n} lines wey no clear to AI, without numbers",
+  "Nothing unclear left for AI": "Nothing wey no clear remain for AI",
+  Skip: "Skip am",
+  Sorted: "E don sort",
 };
