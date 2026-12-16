@@ -42,6 +42,8 @@ export interface ClassifiedTxn extends Txn {
 /** POST /api/classify request (narrations already redacted in the browser). */
 export interface ClassifyRequest {
   items: { id: string; narration: string; amount: number }[];
+  /** Language for the explanations: English (default) or Nigerian Pidgin. */
+  lang?: "en" | "pcm";
 }
 
 /** POST /api/classify response. */
@@ -100,6 +102,8 @@ export interface Details {
   whtAnnual?: number;
   /** What the user paid for the crypto they sold: only the gain is income. */
   cryptoCostAnnual?: number;
+  /** Years the rent payment covers (landlords often take 1–2 years upfront). Relief is on one year's rent. Default 1. */
+  rentYears?: number;
 }
 
 export interface TaxInput {
@@ -111,6 +115,8 @@ export interface TaxInput {
   lifeInsuranceAnnual: number;
   mortgageInterestAnnual: number;
   businessExpensesAnnual: number;
+  /** Years the rent paid covers; relief is on one year's share. Default 1. */
+  rentYears?: number;
 }
 
 export interface BandLine {

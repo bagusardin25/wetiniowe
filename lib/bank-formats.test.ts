@@ -292,3 +292,27 @@ describe("SMS and push alerts from Nigerian banks and wallets", () => {
     expect(r.txns.map((t) => t.amount)).toEqual(ALERTS.filter((a) => a.amount != null).map((a) => a.amount));
   });
 });
+
+describe("pasted alerts: duplicates and bank footers", () => {
+  const access = "Credit\nAmt:NGN85,000.00\nAcc:012**456\nDesc:NIP/TRF FROM ZAINAB/LOGO\nDate:10/12/2026 14:02\nAvail Bal:NGN125,000.00";
+
+  it("counts an alert pasted twice once, and says so", () => {
+    const r = parseAlerts(`${access}\n\n${access}`);
+    expect(r.txns.map((t) => t.amount)).toEqual([85_000]);
+    expect(r.warnings).toContain("We skipped 1 alert you pasted twice.");
+    expect(r.warnings.some((w) => /We read/.test(w))).toBe(false);
+  });
+
+  it("keeps two real payments of the same amount from the same person (different balance)", () => {
+    const second = access.replace("NGN125,000.00", "NGN210,000.00").replace("14:02", "16:40");
+    expect(parseAlerts(`${access}\n\n${second}`).txns).toHaveLength(2);
+  });
+
+  it("drops USSD and safety footers from the description, and 'airtime' in them never makes a credit a debit", () => {
+    const zenith =
+      "Acct:22XXXXX01\nDT:11/12/2026 09:02:10\nDesc:TRF FROM KUNLE ADE\nCR Amt:75,000.00\nBal:180,000.00\nDial *966# for quick airtime/data purchase. Never disclose your PIN to anyone.";
+    const r = parseAlerts(zenith);
+    expect(r.txns).toHaveLength(1);
+    expect(r.txns[0]).toMatchObject({ amount: 75_000, narration: "TRF FROM KUNLE ADE" });
+  });
+});

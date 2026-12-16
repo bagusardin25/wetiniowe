@@ -6,7 +6,7 @@ import { shortDate } from "@/lib/dates";
 import { naira, parseTypedAmount } from "@/lib/money";
 import { foundValue, RELIEF_FIELD_LABEL, type FoundGroup, type ReliefField } from "@/lib/reliefs";
 import { STATES } from "@/lib/states";
-import { computeTax, rentRelief } from "@/lib/tax";
+import { computeTax, rentForOneYear, rentRelief, rentYearsOf } from "@/lib/tax";
 import type { Details, StatementPeriod } from "@/lib/types";
 import { useT, type T } from "./i18n";
 import { AnimatedNumber } from "./motion";
@@ -23,9 +23,9 @@ const FIELD_HINT: Record<ReliefField, string> = {
 
 const NO_RELIEFS = { annualRent: 0, pensionAnnual: 0, nhfAnnual: 0, nhisAnnual: 0, lifeInsuranceAnnual: 0, mortgageInterestAnnual: 0, businessExpensesAnnual: 0 };
 
-function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: string[]; onToggle: (key: string, on: boolean) => void; t: T }) {
+function FoundReliefs({ found, off, onToggle, t, rentYears }: { found: FoundGroup[]; off: string[]; onToggle: (key: string, on: boolean) => void; t: T; rentYears?: number }) {
   const fields = [...new Set(found.map((g) => g.field))];
-  const value = foundValue(found, (k) => !off.includes(k));
+  const value = foundValue(found, (k) => !off.includes(k), rentYears);
   const order = new Map(found.map((g, i) => [g.key, i]));
   return (
     <section
@@ -166,7 +166,7 @@ function MoneyField({
   );
 }
 
-type Salary = { count: number; total: number; estimate: number };
+type Salary = { count: number; total: number; estimate: number; foreign?: boolean };
 
 /** Salary usually lands after the employer took PAYE. Ask, and credit what was taken. */
 function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; details: Details; onChange: (d: Details) => void; t: T }) {
@@ -198,6 +198,11 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
               : t("We found {n} salary payments ({amount}).", { n: salary.count, amount: naira(salary.total) })}{" "}
             {t("Tax your employer already paid for you is taken off what you still owe.")}
           </p>
+          {salary.foreign && (
+            <p className="mt-1.5 rounded-lg bg-amber-soft px-2.5 py-1.5 text-sm text-amber">
+              {t("Paid from abroad through Grey, Payoneer, Deel or Wise? A foreign employer doesn't take Nigerian PAYE, so the answer is usually No.")}
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={t("Did your employer already take tax (PAYE) from this salary?")}>
@@ -337,7 +342,7 @@ export default function DetailsForm({
 
       {crypto.count > 0 && <CryptoCost crypto={crypto} details={details} onChange={onChange} t={t} />}
 
-      {found.length > 0 && <FoundReliefs found={found} off={foundOff} onToggle={onToggleFound} t={t} />}
+      {found.length > 0 && <FoundReliefs found={found} off={foundOff} onToggle={onToggleFound} t={t} rentYears={details.rentYears} />}
 
       <div>
         <label htmlFor={stateId} className="font-semibold">
@@ -363,9 +368,37 @@ export default function DetailsForm({
         label={t("Rent you pay")}
         value={details.annualRent}
         onChange={(n) => set("annualRent", n)}
-        suffix={t("per year")}
-        hint={`${t("Tenants only (homeowners don't qualify). Rent relief is 20% of rent paid, up to ₦500,000")}${details.annualRent ? ` → ${naira(rentRelief(details.annualRent))}` : ""}. ${t("Keep your receipt or tenancy agreement.")}`}
+        suffix={rentYearsOf(details.rentYears) > 1 ? t("for {n} years", { n: rentYearsOf(details.rentYears) }) : t("per year")}
+        hint={`${t("Tenants only (homeowners don't qualify). Rent relief is 20% of rent paid, up to ₦500,000")}${details.annualRent ? ` → ${naira(rentRelief(rentForOneYear(details.annualRent, details.rentYears)))}` : ""}. ${t("Keep your receipt or tenancy agreement.")}`}
       />
+      {details.annualRent > 0 && (
+        // Landlords in Nigeria often take one or two years upfront: the relief is on one year's rent.
+        <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t("How many years does this rent cover?")}>
+          <span className="text-ink-2">{t("This rent covers")}</span>
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={rentYearsOf(details.rentYears) === n}
+              onClick={() => onChange({ ...details, rentYears: n })}
+              className={`min-h-10 cursor-pointer rounded-lg border-2 px-3 font-semibold transition-colors ${
+                rentYearsOf(details.rentYears) === n ? "border-naira bg-naira text-white" : "border-ink/20 bg-receipt text-ink-2 hover:border-naira"
+              }`}
+            >
+              {n === 1 ? t("1 year") : t("{n} years", { n })}
+            </button>
+          ))}
+          {rentYearsOf(details.rentYears) > 1 && (
+            <span className="w-full text-xs text-ink-3">
+              {t("Relief is on one year's rent: {total} ÷ {n} = {year}.", {
+                total: naira(details.annualRent),
+                n: rentYearsOf(details.rentYears),
+                year: naira(rentForOneYear(details.annualRent, details.rentYears)),
+              })}
+            </span>
+          )}
+        </div>
+      )}
 
       <MoneyField
         filled={foundFields.has("businessExpensesAnnual")}

@@ -16,6 +16,11 @@ function read(): Lang {
   }
 }
 
+/** The language picked right now, for code outside React (e.g. asking the AI in the same language). */
+export function currentLang(): Lang {
+  return typeof window === "undefined" ? "en" : read();
+}
+
 function subscribe(cb: () => void) {
   window.addEventListener(EVENT, cb);
   window.addEventListener("storage", cb);

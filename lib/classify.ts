@@ -229,6 +229,18 @@ export interface Totals {
   counts: Record<Category, number>;
 }
 
+/** Who decided each inflow: the rules, the AI, or the user. Lines still waiting for an answer count as "open". */
+export function sortedBy(txns: ClassifiedTxn[]): { rule: number; ai: number; user: number; open: number } {
+  const out = { rule: 0, ai: 0, user: 0, open: 0 };
+  for (const t of txns) {
+    if (t.source === "user") out.user++;
+    else if (t.category === "unsure") out.open++;
+    else if (t.source === "ai") out.ai++;
+    else out.rule++;
+  }
+  return out;
+}
+
 export function totalsOf(txns: ClassifiedTxn[]): Totals {
   const t: Totals = { inflow: 0, income: 0, notIncome: 0, unsure: 0, counts: { income: 0, not_income: 0, unsure: 0 } };
   for (const x of txns) {

@@ -7,6 +7,7 @@ import { parseTypedAmount } from "@/lib/money";
 import { isPdf, parseStatementPdf, PdfReadError } from "@/lib/pdf";
 import type { Details, ParseResult, StateCode } from "@/lib/types";
 import { ExcelReadError } from "@/lib/xlsx";
+import { warningFor } from "@/lib/warnings";
 import { useT } from "./i18n";
 import type { Loaded, Source } from "./WetinApp";
 import { Button, SampleTag, TopBar } from "./ui";
@@ -395,7 +396,7 @@ export default function AddStatement({
                   {t("Two accounts, one person")} <SampleTag>{t("Fictional")}</SampleTag>
                 </span>
                 <span className="block text-sm text-ink-2">
-                  {t("Tolu's GTBank-style PDF + Kuda-style CSV: see the money moved between them matched, and rent, pension and work costs found.")}
+                  {t("A second, smaller sample for Tolu (not the one on the home page): a GTBank-style PDF + Kuda-style CSV. See the money moved between them matched, and rent, pension and work costs found.")}
                 </span>
               </span>
             </button>
@@ -563,7 +564,7 @@ export default function AddStatement({
           <TriangleAlert className="size-5 shrink-0 text-stamp" aria-hidden />
           <div className="space-y-2">
             {errors.map((e) => (
-              <p key={e}>{e}</p>
+              <p key={e}>{warningFor(e, t)}</p>
             ))}
             {suggestPaste && tab === "csv" && (
               <button

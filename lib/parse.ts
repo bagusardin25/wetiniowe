@@ -378,6 +378,19 @@ const FROM_RE = new RegExp(String.raw`\bfrom\s+(.+?)${PARTY_END}`, "i");
 const TO_RE = new RegExp(String.raw`\bto\s+(.+?)${PARTY_END}`, "i");
 const LABEL_VALUE_RE = new RegExp(String.raw`\b${ALERT_LABEL}\s*:\s*\S+(?:\s+(?:CR|DR|AM|PM)\b)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?)?`, "gi");
 
+// Bank SMS footers ("Dial *966# for quick airtime", "Never disclose your PIN") are not part of the payment,
+// and words like "airtime" in them must not make a credit look like a debit.
+const PROMO_RES = [
+  /\b(?:dial|use|try)\s+\*\d{2,4}(?:\*\d+)*#[^.!]*[.!]?/gi,
+  /\*\d{3,4}(?:\*\d+)*#[^.!]*[.!]?/g,
+  /\b(?:never|do not|don't)\s+(?:disclose|share|give)\s+(?:your\s+)?(?:pin|otp|password|token|card details|bvn)[^.!]*[.!]?/gi,
+  /\bthank(?:s| you) for (?:banking|choosing|using) [^.!]*[.!]?/gi,
+  /\bdownload (?:the|our) [^.!]*\bapp\b[^.!]*[.!]?/gi,
+];
+function stripPromo(b: string): string {
+  return PROMO_RES.reduce((acc, re) => acc.replace(re, " "), b).replace(/\s+/g, " ").trim();
+}
+
 /** "Avail Bal: NGN120,450.00" is part of the alert above it, never the start of a new one. */
 const BALANCE_LINE = /^(?:avail(?:able)?\.?\s*bal(?:ance)?|a\/?bal|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|new\s*bal(?:ance)?)\b/i;
 
@@ -412,15 +425,28 @@ export function splitAlerts(text: string): string[] {
 
 /** Parse pasted SMS / push alerts, however they are separated. */
 export function parseAlerts(text: string): ParseResult {
-  const blocks = splitAlerts(text);
+  // The same SMS pasted twice (same time, same balance, same words) is one payment, not two.
+  const seen = new Set<string>();
+  let duplicates = 0;
+  const blocks = splitAlerts(text)
+    .map((block) => stripPromo(block.replace(/\s+/g, " ").trim()))
+    .filter((b) => {
+      if (!b) return false;
+      const key = b.toLowerCase();
+      if (seen.has(key)) {
+        duplicates++;
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
   const warnings: string[] = [];
+  if (duplicates) warnings.push(duplicates === 1 ? "We skipped 1 alert you pasted twice." : `We skipped ${duplicates} alerts you pasted twice.`);
   let skippedDebits = 0;
   let debitAlerts = 0;
   let txns: Txn[] = [];
   const outflows: Txn[] = [];
-  blocks.forEach((block, i) => {
-    const b = block.replace(/\s+/g, " ").trim();
-    if (!b) return;
+  blocks.forEach((b, i) => {
     const cr = b.search(CREDIT_RE);
     const dr = b.search(DEBIT_RE);
     const plusInflow = /(?:^|\s)\+\s*(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N)?\s*\d/i.test(b);

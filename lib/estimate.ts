@@ -1,6 +1,6 @@
 import { totalsOf, type Totals } from "./classify";
 import { salaryLines } from "./paye";
-import { computeOldTax, computeTax, type OldLawTaxResult } from "./tax";
+import { computeOldTax, computeTax, rentForOneYear, rentYearsOf, type OldLawTaxResult } from "./tax";
 import type { ClassifiedTxn, Details, StatementPeriod, TaxResult } from "./types";
 
 export interface Estimate {
@@ -113,7 +113,9 @@ export function filingSummary(e: Estimate, details: Details, stateName: string, 
     ...(e.wht ? [`Withholding tax credit: ${naira(e.wht)}`] : []),
     ...(e.paye || e.wht ? [`Balance to pay: ${naira(e.toPay)}`] : []),
     ...(e.cryptoCost ? [`Cost of crypto sold (only the gain is income): ${naira(e.cryptoCost)}`] : []),
-    `Annual rent declared: ${naira(details.annualRent)}`,
+    rentYearsOf(details.rentYears) > 1
+      ? `Rent paid: ${naira(details.annualRent)} for ${rentYearsOf(details.rentYears)} years (one year: ${naira(rentForOneYear(details.annualRent, details.rentYears))})`
+      : `Annual rent declared: ${naira(details.annualRent)}`,
     "File by 31 March 2027 even if you owe nothing (Nigeria Tax Administration Act 2025, s. 13). Late filing: ₦100,000, then ₦50,000 for each month after (s. 101).",
     "Estimate only, not tax advice. Check the figures before you file.",
   ].join("\n");

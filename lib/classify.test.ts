@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyByRules, groupBySender, similarKey, totalsOf } from "./classify";
+import { classifyByRules, groupBySender, similarKey, sortedBy, totalsOf } from "./classify";
 import { redactNarration } from "./redact";
 
 const t = (narration: string, amount = 100_000) => classifyByRules({ id: "x", date: "2026-01-01", narration, amount });
@@ -111,5 +111,18 @@ describe("redactNarration", () => {
     expect(redactNarration("TRF FROM OLA / COPYWRITING")).toBe("TRF FROM [NAME] / COPYWRITING");
     expect(redactNarration("TOBI BALOGUN — UI/UX design")).toBe("[NAME] — UI/UX design");
     expect(redactNarration(redactNarration("TRF FROM ADEKUNLE BOLA / GRAPHICS"))).toBe("TRF FROM [NAME] / GRAPHICS");
+  });
+});
+
+describe("sortedBy", () => {
+  it("counts who decided each line, with open questions apart", () => {
+    const base = { date: "2026-01-01", amount: 1, reason: "unknown" as const, confidence: 1, explanation: "" };
+    const lines = [
+      { ...base, id: "a", narration: "a", category: "income" as const, source: "rule" as const },
+      { ...base, id: "b", narration: "b", category: "not_income" as const, source: "ai" as const },
+      { ...base, id: "c", narration: "c", category: "income" as const, source: "user" as const },
+      { ...base, id: "d", narration: "d", category: "unsure" as const, source: "rule" as const },
+    ];
+    expect(sortedBy(lines)).toEqual({ rule: 1, ai: 1, user: 1, open: 1 });
   });
 });

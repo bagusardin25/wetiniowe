@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       max_tokens: 4096,
       system: SYSTEM_PROMPT,
       output_config: { effort: "medium", format: zodOutputFormat(ModelOutput) },
-      messages: [{ role: "user", content: buildUserMessage(unique) }],
+      messages: [{ role: "user", content: buildUserMessage(unique, parsed.lang) }],
     });
 
     console.info(

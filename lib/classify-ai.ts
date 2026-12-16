@@ -58,12 +58,16 @@ Pick the closest reason from the allowed list ("unknown" when unsure). Confidenc
 export type ClassifyItem = { id: string; narration: string; amount: number };
 
 /** Validate and normalise the request body. Returns an error string on bad input. */
-export function parseClassifyRequest(body: unknown): { items: ClassifyItem[] } | { error: string } {
+export type ClassifyLang = "en" | "pcm";
+
+export function parseClassifyRequest(body: unknown): { items: ClassifyItem[]; lang: ClassifyLang } | { error: string } {
   if (!body || typeof body !== "object" || !Array.isArray((body as { items?: unknown }).items)) {
     return { error: "Body must be { items: [...] }." };
   }
   const raw = (body as { items: unknown[] }).items;
-  if (raw.length === 0) return { items: [] };
+  // Only two languages are allowed; anything else falls back to English.
+  const lang: ClassifyLang = (body as { lang?: unknown }).lang === "pcm" ? "pcm" : "en";
+  if (raw.length === 0) return { items: [], lang };
   if (raw.length > MAX_ITEMS) return { error: `Send at most ${MAX_ITEMS} lines per request.` };
   const items: ClassifyItem[] = [];
   const seen = new Set<string>();
@@ -77,11 +81,16 @@ export function parseClassifyRequest(body: unknown): { items: ClassifyItem[] } |
     // Redact again on the server: never trust the browser to have done it.
     items.push({ id, narration: redactNarration(narration).slice(0, MAX_NARRATION), amount: Math.round(amount) });
   }
-  return { items };
+  return { items, lang };
 }
 
-export function buildUserMessage(items: ClassifyItem[]): string {
-  return `Label these credit lines:\n${JSON.stringify(items)}`;
+/** The system prompt stays fixed (so it caches); the language request rides in the user turn. */
+export function buildUserMessage(items: ClassifyItem[], lang: ClassifyLang = "en"): string {
+  const pidgin =
+    lang === "pcm"
+      ? `\nWrite each explanation in simple Nigerian Pidgin, for example: "Na payment for your design work, so e be income."`
+      : "";
+  return `Label these credit lines:\n${JSON.stringify(items)}${pidgin}`;
 }
 
 /**
