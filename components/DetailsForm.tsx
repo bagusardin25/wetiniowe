@@ -4,9 +4,9 @@ import { ArrowRight, BriefcaseBusiness, Info, ScanSearch, TriangleAlert } from "
 import { useId, useState, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, parseTypedAmount } from "@/lib/money";
-import { RELIEF_FIELD_LABEL, type FoundGroup, type ReliefField } from "@/lib/reliefs";
+import { foundValue, RELIEF_FIELD_LABEL, type FoundGroup, type ReliefField } from "@/lib/reliefs";
 import { STATES } from "@/lib/states";
-import { rentRelief } from "@/lib/tax";
+import { computeTax, rentRelief } from "@/lib/tax";
 import type { Details, StatementPeriod } from "@/lib/types";
 import { useT, type T } from "./i18n";
 import { AnimatedNumber } from "./motion";
@@ -18,12 +18,14 @@ const FIELD_HINT: Record<ReliefField, string> = {
   nhfAnnual: "National Housing Fund contributions.",
   nhisAnnual: "Only contributions under the national health insurance scheme count.",
   lifeInsuranceAnnual: "Premiums on a life insurance or annuity policy.",
-  businessExpensesAnnual: "Only if it was wholly and exclusively for your work. Untick anything personal.",
+  businessExpensesAnnual: "Only if it was wholly and exclusively for your work or business. Untick anything personal.",
 };
+
+const NO_RELIEFS = { annualRent: 0, pensionAnnual: 0, nhfAnnual: 0, nhisAnnual: 0, lifeInsuranceAnnual: 0, mortgageInterestAnnual: 0, businessExpensesAnnual: 0 };
 
 function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: string[]; onToggle: (key: string, on: boolean) => void; t: T }) {
   const fields = [...new Set(found.map((g) => g.field))];
-  const used = found.filter((g) => !off.includes(g.key)).reduce((s, g) => s + g.annual, 0);
+  const value = foundValue(found, (k) => !off.includes(k));
   const order = new Map(found.map((g, i) => [g.key, i]));
   return (
     <section
@@ -40,12 +42,14 @@ function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: s
             {t("Found in your money out")}
           </h2>
           <p className="text-sm text-ink-2">{t("We read what left your account and filled in these reliefs. Untick anything that isn't right.")}</p>
+          {/* What comes off taxable income (rent at 20%), not the money paid out. */}
           <p className="mt-1.5 font-mono text-sm">
             <span className="marker font-bold">
-              <AnimatedNumber value={used} from={0} format={naira} duration={900} delay={300} />
+              <AnimatedNumber value={value.relief} from={0} format={naira} duration={900} delay={300} />
             </span>{" "}
-            <span className="text-ink-3">{t("in reliefs")}</span>
+            <span className="text-ink-3">{t("off your taxable income")}</span>
           </p>
+          <p className="text-xs text-ink-3">{t("from {amount} you paid out", { amount: naira(value.paid) })}</p>
         </div>
       </div>
       <div className="mt-3 space-y-3">
@@ -167,8 +171,17 @@ type Salary = { count: number; total: number; estimate: number };
 /** Salary usually lands after the employer took PAYE. Ask, and credit what was taken. */
 function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; details: Details; onChange: (d: Details) => void; t: T }) {
   const answer = details.payeAnswer ?? null;
-  const pick = (a: "yes" | "no") =>
-    onChange({ ...details, payeAnswer: a, payeAnnual: a === "yes" ? details.payeAnnual || salary.estimate : 0 });
+  const grossId = useId();
+  const [gross, setGross] = useState("");
+  // Switching answers never throws away a figure the user typed.
+  const pick = (a: "yes" | "no" | "unsure") =>
+    onChange({
+      ...details,
+      payeAnswer: a,
+      ...(a === "yes" && !details.payeAnnual ? { payeAnnual: salary.estimate, payeEstimated: true } : {}),
+    });
+  // PAYE on a monthly gross from the payslip, before any reliefs the employer applied.
+  const fromGross = (monthly: number) => computeTax({ ...NO_RELIEFS, grossIncome: monthly * 12 }).totalTax;
   return (
     <section aria-labelledby="paye" className="enter rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
       <div className="flex items-start gap-3">
@@ -187,11 +200,12 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
           </p>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Did your employer already take tax (PAYE) from this salary?")}>
+      <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={t("Did your employer already take tax (PAYE) from this salary?")}>
         {(
           [
-            ["yes", t("Yes, PAYE was taken")],
-            ["no", t("No / not sure")],
+            ["yes", t("Yes")],
+            ["no", t("No")],
+            ["unsure", t("Not sure")],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -208,23 +222,76 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
         ))}
       </div>
       {answer === "yes" ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
           <MoneyField
-            filled
+            filled={details.payeEstimated !== false}
             label={t("PAYE taken in 2026")}
             suffix={t("per year")}
             value={details.payeAnnual ?? 0}
-            onChange={(n) => onChange({ ...details, payeAnnual: n })}
-            hint={t("Our estimate from the salary that landed: {amount}. Use the total on your payslips if you have them.", { amount: naira(salary.estimate) })}
+            onChange={(n) => onChange({ ...details, payeAnnual: n, payeEstimated: false })}
+            hint={
+              details.payeEstimated === false
+                ? t("Your figure from your payslips.")
+                : t("Our estimate from the salary that landed: {amount}. Use the total on your payslips if you have them.", { amount: naira(salary.estimate) })
+            }
           />
+          <div className="rounded-xl bg-paper/70 p-3">
+            <label htmlFor={grossId} className="text-sm font-semibold">
+              {t("Know your gross monthly pay? (the top line of your payslip)")}
+            </label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                id={grossId}
+                inputMode="decimal"
+                autoComplete="off"
+                value={gross}
+                onChange={(e) => setGross(e.target.value)}
+                placeholder="₦"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-receipt px-3 font-mono focus:border-naira focus:outline-none"
+              />
+              <Button
+                variant="secondary"
+                className="min-h-11 px-3 text-sm"
+                disabled={!parseTypedAmount(gross)}
+                onClick={() => onChange({ ...details, payeAnnual: fromGross(parseTypedAmount(gross)), payeEstimated: true })}
+              >
+                {t("Work it out")}
+              </Button>
+            </div>
+          </div>
         </div>
       ) : (
-        <p className="mt-3 text-xs text-ink-3">
+        <p className={`mt-3 text-xs ${answer === "unsure" ? "rounded-xl bg-amber-soft p-3 text-sm text-amber" : "text-ink-3"}`}>
           {answer === "no"
             ? t("Nothing is taken off. Paid by a company abroad? They usually don't take Nigerian PAYE, so No is right.")
-            : t("Not answered yet: we take nothing off, to be safe.")}
+            : answer === "unsure"
+              ? t("Look at a payslip: a line called PAYE or Tax means Yes. Until then we take nothing off, so the figure may be too high, not too low.")
+              : t("Not answered yet: we take nothing off, to be safe.")}
         </p>
       )}
+    </section>
+  );
+}
+
+/** Crypto sold counts only for the gain: ask what it cost. */
+function CryptoCost({ crypto, details, onChange, t }: { crypto: { count: number; total: number }; details: Details; onChange: (d: Details) => void; t: T }) {
+  return (
+    <section aria-labelledby="crypto" className="enter rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
+      <h2 id="crypto" className="font-display text-lg leading-tight font-bold">
+        {t("Crypto you sold: only the gain is income")}
+      </h2>
+      <p className="mt-1 text-sm text-ink-2">
+        {t("You marked {amount} of crypto sales as income. Add what you paid for that crypto, so only the gain is taxed.", { amount: naira(crypto.total) })}
+      </p>
+      <div className="mt-3">
+        <MoneyField
+          label={t("What you paid for the crypto you sold")}
+          suffix={t("in total")}
+          value={details.cryptoCostAnnual ?? 0}
+          onChange={(n) => onChange({ ...details, cryptoCostAnnual: n })}
+          hint={t("From your exchange history (Binance, Bybit, Roqqu…). Keep it as proof.")}
+        />
+      </div>
     </section>
   );
 }
@@ -235,6 +302,7 @@ export default function DetailsForm({
   found,
   foundOff,
   salary,
+  crypto,
   onToggleFound,
   onChange,
   onBack,
@@ -245,6 +313,7 @@ export default function DetailsForm({
   found: FoundGroup[];
   foundOff: string[];
   salary: Salary;
+  crypto: { count: number; total: number };
   onToggleFound: (key: string, on: boolean) => void;
   onChange: (d: Details) => void;
   onBack: () => void;
@@ -255,7 +324,9 @@ export default function DetailsForm({
   const [pensionChoice, setPensionChoice] = useState<boolean | null>(null);
   const pensionOn = pensionChoice ?? details.pensionAnnual > 0;
   const months = period?.months ?? 12;
-  const moreFound = found.some((g) => ["nhfAnnual", "nhisAnnual", "lifeInsuranceAnnual"].includes(g.field));
+  const moreFound =
+    found.some((g) => ["nhfAnnual", "nhisAnnual", "lifeInsuranceAnnual"].includes(g.field)) || (details.whtAnnual ?? 0) > 0;
+  const stateId = useId();
   const foundFields = new Set(found.filter((g) => !foundOff.includes(g.key)).map((g) => g.field));
 
   return (
@@ -264,32 +335,28 @@ export default function DetailsForm({
 
       {salary.count > 0 && <PayeQuestion salary={salary} details={details} onChange={onChange} t={t} />}
 
+      {crypto.count > 0 && <CryptoCost crypto={crypto} details={details} onChange={onChange} t={t} />}
+
       {found.length > 0 && <FoundReliefs found={found} off={foundOff} onToggle={onToggleFound} t={t} />}
 
-      <fieldset>
-        <legend className="font-semibold">{t("Where do you live?")}</legend>
+      <div>
+        <label htmlFor={stateId} className="font-semibold">
+          {t("Where do you live?")}
+        </label>
         <p className="text-sm text-ink-3">{t("You file with the revenue service of your state.")}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <select
+          id={stateId}
+          value={details.state}
+          onChange={(e) => set("state", e.target.value)}
+          className="mt-2 min-h-12 w-full cursor-pointer rounded-xl border-2 border-ink/20 bg-receipt px-3 font-semibold focus:border-naira focus:outline-none"
+        >
           {STATES.map((s) => (
-            <label
-              key={s.code}
-              className={`min-h-10 cursor-pointer rounded-full border-2 px-4 py-2 text-sm font-semibold transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-naira ${
-                details.state === s.code ? "border-ink bg-ink text-receipt" : "border-ink/20 bg-receipt hover:border-ink"
-              }`}
-            >
-              <input
-                type="radio"
-                name="state"
-                value={s.code}
-                checked={details.state === s.code}
-                onChange={() => set("state", s.code)}
-                className="sr-only"
-              />
-              {s.code === "OTHER" ? t(s.name) : s.name}
-            </label>
+            <option key={s.code} value={s.code}>
+              {s.name}
+            </option>
           ))}
-        </div>
-      </fieldset>
+        </select>
+      </div>
 
       <MoneyField
         filled={foundFields.has("annualRent")}
@@ -302,11 +369,13 @@ export default function DetailsForm({
 
       <MoneyField
         filled={foundFields.has("businessExpensesAnnual")}
-        label={t("Work costs (optional)")}
+        label={t("Business and work costs (optional)")}
         value={details.businessExpensesAnnual}
         onChange={(n) => set("businessExpensesAnnual", n)}
         suffix={t("per year")}
-        hint={t("Only costs spent wholly and exclusively on earning this income: data for work, software, coworking, a work laptop.")}
+        hint={t(
+          "For freelance or business income, not a salary. Only costs wholly and exclusively for the work: stock you resold, software, internet, coworking. A laptop or phone is an asset, not a yearly cost.",
+        )}
       />
 
       <div className="rounded-2xl bg-receipt p-4">
@@ -333,7 +402,7 @@ export default function DetailsForm({
       </div>
 
       <details className="rounded-2xl bg-receipt p-4" open={moreFound || undefined}>
-        <summary className="cursor-pointer font-semibold">{t("More reliefs (NHF, NHIS, life insurance, home loan)")}</summary>
+        <summary className="cursor-pointer font-semibold">{t("More reliefs and tax already paid (NHF, NHIS, insurance, home loan, WHT)")}</summary>
         <div className="mt-4 space-y-4">
           <MoneyField label={t("National Housing Fund (NHF)")} suffix={t("per year")} value={details.nhfAnnual} onChange={(n) => set("nhfAnnual", n)} />
           <MoneyField label={t("Health insurance (NHIS)")} suffix={t("per year")} value={details.nhisAnnual} onChange={(n) => set("nhisAnnual", n)} />
@@ -349,12 +418,19 @@ export default function DetailsForm({
             value={details.mortgageInterestAnnual}
             onChange={(n) => set("mortgageInterestAnnual", n)}
           />
+          <MoneyField
+            label={t("Withholding tax clients took from your fees (WHT)")}
+            suffix={t("per year")}
+            value={details.whtAnnual ?? 0}
+            onChange={(n) => set("whtAnnual", n)}
+            hint={t("From the WHT credit notes your clients gave you. It is added back to your income and taken off what you still owe.")}
+          />
           {salary.count === 0 && (
             <MoneyField
               label={t("Tax your employer already took from your salary (PAYE)")}
               suffix={t("per year")}
               value={details.payeAnnual ?? 0}
-              onChange={(n) => onChange({ ...details, payeAnswer: n > 0 ? "yes" : null, payeAnnual: n })}
+              onChange={(n) => onChange({ ...details, payeAnswer: n > 0 ? "yes" : null, payeAnnual: n, payeEstimated: false })}
               hint={t("From your payslips. It is added back to your income and taken off what you still owe.")}
             />
           )}
@@ -392,6 +468,9 @@ export default function DetailsForm({
                 />
                 {t("Project it to a full year (× 12 / {months})", { months })}
               </label>
+            )}
+            {months < 3 && (
+              <p className="mt-2 text-xs text-ink-3">{t("With under 3 months, a full-year figure is a rough guess, so it starts off.")}</p>
             )}
           </div>
         </div>

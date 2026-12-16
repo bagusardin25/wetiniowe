@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowRight, BadgeCheck, CalendarClock, CodeXml, FileUp, History, Lock, ReceiptText, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useSyncExternalStore, type CSSProperties } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { classifyAll, totalsOf } from "@/lib/classify";
 import { daysUntilDeadline } from "@/lib/dates";
 import { nairaShort } from "@/lib/money";
@@ -38,6 +39,7 @@ function useSavedSession(): SavedSession | null {
 
 function ResumeBanner({ saved, onResume }: { saved: SavedSession; onResume: (s: SavedSession) => void }) {
   const { t } = useT();
+  const [confirm, setConfirm] = useState(false);
   const first = saved.sources[0];
   const what =
     first?.kind === "sample"
@@ -57,20 +59,32 @@ function ResumeBanner({ saved, onResume }: { saved: SavedSession; onResume: (s: 
           {saved.remember ? ` · ${t("kept on this phone")}` : ""}
         </span>
       </p>
-      <div className="flex items-center gap-1">
-        <Button className="min-h-10 px-4 text-sm" onClick={() => onResume(saved)}>
-          {t("Continue")}
-        </Button>
-        <button
-          type="button"
-          onClick={clearSession}
-          aria-label={t("Forget it")}
-          title={t("Forget it")}
-          className="grid size-10 cursor-pointer place-items-center rounded-lg text-ink-2 hover:bg-paper-2 hover:text-ink"
-        >
-          <X className="size-4" aria-hidden />
-        </button>
-      </div>
+      {confirm ? (
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <span className="flex-1 font-semibold">{t("Delete your saved sorting?")}</span>
+          <Button variant="secondary" className="min-h-10 border-stamp px-3 text-sm text-stamp" onClick={clearSession}>
+            {t("Delete")}
+          </Button>
+          <Button variant="ghost" className="min-h-10 text-sm" onClick={() => setConfirm(false)}>
+            {t("Keep it")}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-1">
+          <Button className="min-h-10 px-4 text-sm" onClick={() => onResume(saved)}>
+            {t("Continue")}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setConfirm(true)}
+            aria-label={t("Forget it")}
+            title={t("Forget it")}
+            className="grid size-10 cursor-pointer place-items-center rounded-lg text-ink-2 hover:bg-paper-2 hover:text-ink"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -235,7 +249,7 @@ export default function Home({
       <section aria-labelledby="how" className="mt-12">
         <Reveal>
           <h2 id="how" className="scroll-mt-6 font-display text-2xl font-bold">
-            {t("How e dey work")}
+            {t("How it works")}
           </h2>
         </Reveal>
         <ol className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -275,10 +289,15 @@ export default function Home({
           </div>
           <ul className="space-y-2">
             <li className="flex items-center gap-2">
-              <Lock className="size-4" aria-hidden /> Your statement never leaves this browser
+              <Lock className="size-4" aria-hidden /> {t("Your statement never leaves this browser")}
             </li>
             <li className="flex items-center gap-2">
-              <Sparkles className="size-4" aria-hidden /> AI sees unclear narrations only, numbers removed
+              <Sparkles className="size-4" aria-hidden /> {t("AI sees unclear narrations only, numbers and names removed")}
+            </li>
+            <li>
+              <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/privacy">
+                <ShieldCheck className="size-4" aria-hidden /> {t("Privacy: what happens to your statement")}
+              </Link>
             </li>
             <li>
               <a className="inline-flex items-center gap-2 underline hover:text-ink" href="https://github.com/bagusardin25/wetiniowe" target="_blank" rel="noreferrer">

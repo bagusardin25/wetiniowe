@@ -51,8 +51,6 @@ export const PIDGIN: Record<string, string> = {
   "Read my alerts": "Check my alerts",
   "One alert per line, or leave a blank line between alerts. Debit alerts are read for rent, pension and work costs.":
     "One alert for each line, or leave empty line between alerts. We go read debit alerts for rent, pension and work costs.",
-  "Your statement (and its PDF password) is read in this browser tab. It is never uploaded. Only unclear narrations, with account and phone numbers removed, may be sent for an AI suggestion.":
-    "We dey read your statement (and the PDF password) inside this browser tab only. We no dey upload am. Na only narration wey no clear, with account and phone numbers removed, fit go AI for suggestion.",
   "We couldn't load that sample. Check your connection and try again.": "We no fit load that sample. Check your network, then try again.",
 
   // Sort
@@ -116,7 +114,13 @@ export const PIDGIN: Record<string, string> = {
     "Money wey you move between your own accounts or savings apps, we count am once: when you first earn am.",
   "A payout from a work platform is money you earned.": "Payout from work platform na money wey you work for.",
   "Salary or allowance from work is employment income.": "Salary or allowance from work na employment income.",
-  "Payouts from creator platforms, gigs or card settlements are earnings.": "Payout from creator platforms, gigs or card settlement na money wey you earn.",
+  "Payouts from creator platforms or gigs are earnings.": "Payout from creator platforms or gigs na money wey you earn.",
+  "Money from sales or POS takings is turnover. Tax is on profit, so add what you paid suppliers as business costs.":
+    "Money from sales or POS na turnover. Na profit dem dey tax, so add wetin you pay suppliers as business costs.",
+  "Looks like a crypto sale. Tax is on your gain, not the whole sale: mark it income, then add what you paid for the crypto on the next screen.":
+    "E be like crypto wey you sell. Na your gain dem dey tax, no be the whole sale: mark am income, then add wetin you pay for the crypto for next screen.",
+  "Sales / POS takings": "Sales / POS money",
+  "Crypto sale": "Crypto wey you sell",
   "Narration says this paid for work, so it counts as income.": "The narration talk say na payment for work, so e count as income.",
   "Family support or a personal gift is generally not income: tax is on what you earn, not on money moving.":
     "Family support or personal gift no be income: na wetin you earn dem dey tax, no be money wey dey move.",
@@ -131,25 +135,19 @@ export const PIDGIN: Record<string, string> = {
   "Found in your money out": "We find am for the money wey comot",
   "We read what left your account and filled in these reliefs. Untick anything that isn't right.":
     "We read wetin comot from your account and fill these reliefs. Untick anything wey no correct.",
-  "in reliefs": "for reliefs",
   "projected to 12 months": "we stretch am to 12 months",
   "Rent for the home you live in. Keep the receipt or tenancy agreement.": "Rent for the house wey you dey live. Keep the receipt or tenancy agreement.",
   "Contributions to your RSA or micro pension.": "Wetin you contribute to your RSA or micro pension.",
   "Only contributions under the national health insurance scheme count.": "Na only contribution under the national health insurance scheme dey count.",
-  "Only if it was wholly and exclusively for your work. Untick anything personal.": "Only if e be wholly and exclusively for your work. Untick anything wey be personal.",
   "Where do you live?": "Where you dey live?",
   "You file with the revenue service of your state.": "Na your state revenue service you go file with.",
   "Rent you pay": "Rent wey you dey pay",
   "Tenants only (homeowners don't qualify). Rent relief is 20% of rent paid, up to ₦500,000":
     "Na only tenants (if na your own house, e no apply). Rent relief na 20% of the rent you pay, reach ₦500,000",
   "Keep your receipt or tenancy agreement.": "Keep your receipt or tenancy agreement well.",
-  "Work costs (optional)": "Work costs (if you get)",
-  "Only costs spent wholly and exclusively on earning this income: data for work, software, coworking, a work laptop.":
-    "Only money wey you spend wholly and exclusively to make this income: data for work, software, coworking, work laptop.",
   "I pay into a pension (RSA)": "I dey pay into pension (RSA)",
   "Contributions under the national pension scheme reduce your tax.": "Pension wey you contribute under the national scheme go reduce your tax.",
   "Pension contributions": "Pension wey you contribute",
-  "More reliefs (NHF, NHIS, life insurance, home loan)": "Other reliefs (NHF, NHIS, life insurance, house loan)",
   "Interest on a loan for the home you live in": "Interest on loan for the house wey you dey live",
   "You entered both rent and home-loan interest. Under the Nigeria Tax Act 2025, rent relief is for tenants only — keep the one that applies to where you live.":
     "You put both rent and house-loan interest. For Nigeria Tax Act 2025, rent relief na only for tenants — keep the one wey match where you dey live.",
@@ -177,7 +175,6 @@ export const PIDGIN: Record<string, string> = {
   "From {date}, the 18% band.": "From {date}, na 18% band.",
   "Chart: counted income grows to {total} over the year; the tax-free level is {level}.":
     "Chart: the income wey count grow reach {total} for the year; the tax-free level na {level}.",
-  "From the {n} months in your statement, before projecting to a full year.": "Na from the {n} months wey dey your statement, before we stretch am to full year.",
   "What if": "If e be say",
   "More work comes in before 31 December?": "More work come before 31 December?",
   "You keep": "Wetin you keep",
@@ -203,8 +200,6 @@ export const PIDGIN: Record<string, string> = {
   "Confirm your Tax ID with {irs}.": "Make sure say you get Tax ID with {irs}.",
   "Keep proof: rent receipt or tenancy agreement, pension statements, invoices and platform payout reports.":
     "Keep your evidence: rent receipt or tenancy agreement, pension statements, invoices and platform payout reports.",
-  "File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0.":
-    "File your {year} self-assessment return with {irs} before 31 March 2027, even if you no owe anything.",
   "Nothing to pay this year. Check again if your income grows.": "Nothing to pay this year. Check again if your money increase.",
   "Paid in USD/GBP? Earnings still sitting in Payoneer, Grey, or Wise wallets count too (converted at the official CBN rate on the date received). Add that wallet's statement as another account, and the withdrawals to your bank are matched instead of counted twice.":
     "Dem pay you for USD/GBP? Money wey still dey your Payoneer, Grey or Wise wallet still count (convert am with the official CBN rate for the day e enter). Add that wallet statement as another account, and the money wey you withdraw go your bank go match, instead of to count two times.",
@@ -220,8 +215,6 @@ export const PIDGIN: Record<string, string> = {
   "We found 1 salary payment ({amount}).": "We see 1 salary payment ({amount}).",
   "We found {n} salary payments ({amount}).": "We see {n} salary payments ({amount}).",
   "Tax your employer already paid for you is taken off what you still owe.": "Tax wey your office don pay for you, we go remove am from wetin you still owe.",
-  "Yes, PAYE was taken": "Yes, dem don remove PAYE",
-  "No / not sure": "No / I no sure",
   "PAYE taken in 2026": "PAYE wey dem remove for 2026",
   "Our estimate from the salary that landed: {amount}. Use the total on your payslips if you have them.":
     "Our estimate from the salary wey land: {amount}. If you get your payslips, use the total wey dey there.",
@@ -233,8 +226,6 @@ export const PIDGIN: Record<string, string> = {
     "From your payslips. We go add am back to your income, then remove am from wetin you still owe.",
   "Already taken as PAYE": "Dem don take am as PAYE",
   "Left to pay for {year}": "Wetin remain to pay for {year}",
-  "PAYE covered it, with {amount} to spare: you may get that back when you file.": "PAYE don cover am, plus {amount} extra: you fit collect that one back when you file.",
-  "PAYE covered it. You still need to file.": "PAYE don cover am. You still need to file.",
   "Set aside": "Keep aside",
   "{n} months to 31 Mar": "{n} months remain till 31 Mar",
   "The deadline has passed: pay it as soon as you can.": "Deadline don pass: pay am as soon as you fit.",
@@ -258,4 +249,85 @@ export const PIDGIN: Record<string, string> = {
   "Nothing unclear left for AI": "Nothing wey no clear remain for AI",
   Skip: "Skip am",
   Sorted: "E don sort",
+
+  // Tester report fixes (17 Dec)
+  "{name} is password-protected": "{name} get password",
+  "Banks and apps usually send the password in the same email or SMS as the statement. It is used only in this tab to open the file.":
+    "Banks and apps dey usually send the password for the same email or SMS wey carry the statement. We use am only for this tab to open the file.",
+  "Opening…": "E dey open…",
+  Unlock: "Open am",
+  "That password didn't open it. Check the email or SMS that came with the statement.": "That password no open am. Check the email or SMS wey carry the statement.",
+  "This statement is in {currency}, not naira": "This statement dey for {currency}, no be naira",
+  "Tax is worked out in naira. Enter the official CBN rate for the period the money came in; we don't guess it.":
+    "Na for naira dem dey calculate tax. Put the official CBN rate for the period wey the money enter; we no dey guess am.",
+  "Naira for {symbol}1": "How many naira for {symbol}1",
+  Convert: "Change am",
+  "It's actually in naira": "E dey for naira sef",
+  "Your statement (and its PDF password) is read in this browser tab. It is never uploaded. Only unclear narrations, with account numbers, phone numbers and names removed, may be sent for an AI suggestion.":
+    "We dey read your statement (and the PDF password) inside this browser tab only. We no dey upload am. Na only narration wey no clear, with account numbers, phone numbers and names removed, fit go AI for suggestion.",
+  "At this pace, the tax-free ₦800k runs out around {date}.": "If e continue like this, the tax-free ₦800k go finish around {date}.",
+  "At this pace, you stay under the tax-free ₦800k all year.": "If e continue like this, you no go pass the tax-free ₦800k this year.",
+  "From 1 month of statements, spread evenly over the year like the receipt.": "From 1 month of statement, we spread am across the year like the receipt.",
+  "From {n} months of statements, spread evenly over the year like the receipt.": "From {n} months of statement, we spread am across the year like the receipt.",
+  "off your taxable income": "comot from your taxable income",
+  "from {amount} you paid out": "from the {amount} wey you pay",
+  "Not sure": "I no sure",
+  "Your figure from your payslips.": "Your own figure from your payslips.",
+  "Know your gross monthly pay? (the top line of your payslip)": "You sabi your gross pay every month? (the first line for your payslip)",
+  "Work it out": "Calculate am",
+  "Look at a payslip: a line called PAYE or Tax means Yes. Until then we take nothing off, so the figure may be too high, not too low.":
+    "Check your payslip: if line dey wey talk PAYE or Tax, answer Yes. Until then we no remove anything, so the figure fit too high, e no go too low.",
+  "Crypto you sold: only the gain is income": "Crypto wey you sell: na only the gain be income",
+  "You marked {amount} of crypto sales as income. Add what you paid for that crypto, so only the gain is taxed.":
+    "You mark {amount} of crypto sales as income. Add wetin you pay for that crypto, so na only the gain dem go tax.",
+  "What you paid for the crypto you sold": "Wetin you pay for the crypto wey you sell",
+  "From your exchange history (Binance, Bybit, Roqqu…). Keep it as proof.": "From your exchange history (Binance, Bybit, Roqqu…). Keep am as proof.",
+  "Business and work costs (optional)": "Business and work costs (if you get)",
+  "For freelance or business income, not a salary. Only costs wholly and exclusively for the work: stock you resold, software, internet, coworking. A laptop or phone is an asset, not a yearly cost.":
+    "For freelance or business income, no be salary. Only costs wey be wholly and exclusively for the work: goods wey you buy resell, software, internet, coworking. Laptop or phone na asset, no be yearly cost.",
+  "Only if it was wholly and exclusively for your work or business. Untick anything personal.": "Only if e be wholly and exclusively for your work or business. Untick anything wey be personal.",
+  "More reliefs and tax already paid (NHF, NHIS, insurance, home loan, WHT)": "Other reliefs and tax wey dem don take (NHF, NHIS, insurance, house loan, WHT)",
+  "Withholding tax clients took from your fees (WHT)": "Withholding tax wey clients remove from your fees (WHT)",
+  "From the WHT credit notes your clients gave you. It is added back to your income and taken off what you still owe.":
+    "From the WHT credit notes wey your clients give you. We go add am back to your income, then remove am from wetin you still owe.",
+  "With under 3 months, a full-year figure is a rough guess, so it starts off.": "If e no reach 3 months, full-year figure na just rough guess, so e start off.",
+  "Delete your saved sorting?": "Make we delete your saved sorting?",
+  Delete: "Delete am",
+  "Keep it": "Leave am",
+  "Your statement never leaves this browser": "Your statement no dey comot this browser",
+  "AI sees unclear narrations only, numbers and names removed": "AI dey see only narration wey no clear, without numbers and names",
+  "Privacy: what happens to your statement": "Privacy: wetin dey happen to your statement",
+  "Myth or fact?": "Wetin be true?",
+  Myth: "Lie",
+  Fact: "True",
+  "Every bank transfer will be taxed.": "Dem go tax every bank transfer.",
+  "Tax is on income, not on money moving. Transfers from family or between your own accounts are not income, whatever a bank reports.":
+    "Na income dem dey tax, no be money wey dey move. Money from family or wey you move between your own accounts no be income, whatever bank report.",
+  "Write \"gift\" on it and it's tax-free.": "Write \"gift\" for am and tax no go touch am.",
+  "What counts is what the money is for. A client payment labelled \"gift\" is still income.": "Wetin matter na wetin the money be for. Client payment wey dem write \"gift\" still be income.",
+  "If I earn small, I don't need to file.": "If I dey earn small, I no need to file.",
+  "The first ₦800,000 is taxed at 0%, but you still file a return by 31 March, even when you owe nothing.":
+    "The first ₦800,000 na 0% tax, but you still go file your return before 31 March, even if you no owe anything.",
+  "Dollar income from abroad is outside Nigerian tax.": "Dollar income from abroad no dey inside Nigerian tax.",
+  "Nigerian residents are taxed on worldwide income, including freelance earnings kept in USD wallets, with credit for foreign tax already paid. Convert it at the official CBN rate for the period, not a parallel or app rate.":
+    "Dem dey tax Nigerian residents for income from anywhere, plus freelance money wey dey USD wallets, and you go get credit for foreign tax wey you don pay. Change am with the official CBN rate for the period, no be black market or app rate.",
+  "Saved {file}: open it to add the 31 March reminder to your calendar.": "We don save {file}: open am make the 31 March reminder enter your calendar.",
+  "Saved {file} to your downloads.": "We don save {file} for your downloads.",
+  "If PAYE from one employer was your only income, ask {irs} whether you must file yourself. With any other income, file by 31 March 2027.":
+    "If na only PAYE from one employer be your income, ask {irs} whether you must file by yourself. If you get any other income, file before 31 March 2027.",
+  "File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0. Filing late attracts penalties.":
+    "File your {year} self-assessment return with {irs} before 31 March 2027, even if you no owe anything. If you file late, penalty dey.",
+  "Tax already taken, added back": "Tax wey dem don take, we add am back",
+  "Crypto: what you paid for it": "Crypto: wetin you pay for am",
+  "Only {n} of 12 months, not projected: tick it on Edit reliefs for a full-year figure.": "Na only {n} of 12 months, we no stretch am: tick am for Change reliefs if you want full-year figure.",
+  "Minimum-wage pay is exempt: ₦0 tax. Keep your payslips.": "Minimum wage pay no get tax: ₦0. Keep your payslips.",
+  "Tax already taken covers it. Our PAYE figure is an estimate, so check your payslips before you expect a refund.":
+    "The tax wey dem don take don cover am. Our PAYE figure na estimate, so check your payslips before you expect refund.",
+  "Tax already taken covers it, with {amount} to spare: ask {irs} about a refund when you file.": "The tax wey dem don take don cover am, plus {amount} extra: ask {irs} about refund when you file.",
+  "Tax already taken covers it. You still need to file.": "The tax wey dem don take don cover am. You still need to file.",
+  "You weren't sure whether your employer took PAYE. If they did, you owe less than this: check a payslip and answer Yes on Edit reliefs.":
+    "You no sure whether your office take PAYE. If dem take am, you owe pass small: check your payslip and answer Yes for Change reliefs.",
+  "Delete everything and start over?": "Make we delete everything and start again?",
+  "Delete everything and start over? Your sorting can't be brought back.": "Make we delete everything and start again? Your sorting no go come back.",
+  "Yes, start over": "Yes, start again",
 };

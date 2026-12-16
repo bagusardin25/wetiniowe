@@ -1,7 +1,7 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { CalendarPlus, Check, CheckSquare, ClipboardCopy, FileDown, LoaderCircle, MessageCircle, PencilLine, RotateCcw, Share2, Smartphone, Square } from "lucide-react";
+import { CalendarPlus, Check, TriangleAlert, CheckSquare, ClipboardCopy, FileDown, LoaderCircle, MessageCircle, PencilLine, RotateCcw, Share2, Smartphone, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { savingPlan } from "@/lib/dates";
 import { estimate, filingSummary } from "@/lib/estimate";
@@ -123,7 +123,7 @@ export default function Receipt({
   onBack: () => void;
   onStartOver: () => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const e = useMemo(() => estimate(txns, details, period), [txns, details, period]);
   const { totals, result: r } = e;
   const state = stateInfo(details.state);
@@ -143,6 +143,12 @@ export default function Receipt({
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState<Record<number, boolean>>({});
+  // Starting over deletes the sorting: ask once, inline.
+  const [confirmReset, setConfirmReset] = useState(false);
+  // Downloads happen quietly in some browsers: say what was saved.
+  const [saved, setSaved] = useState<string | null>(null);
+  const credits = e.paye + e.wht;
+  const salaryOnly = e.paye > 0 && txns.every((x) => x.category === "not_income" || x.reason === "salary");
   const cardRef = useRef<HTMLDivElement>(null);
 
   async function share() {
@@ -168,11 +174,12 @@ export default function Receipt({
   }
 
   function whatsapp() {
-    window.open(whatsappShareUrl({ countsShare: e.countsShare, mythCost: e.mythCost, hideAmounts, site: SITE }), "_blank", "noopener,noreferrer");
+    window.open(whatsappShareUrl({ countsShare: e.countsShare, mythCost: e.mythCost, hideAmounts, site: SITE, pidgin: lang === "pcm" }), "_blank", "noopener,noreferrer");
   }
 
   function calendar() {
     downloadText("wetiniowe-file-2026-tax.ics", deadlineICS({ irs: state.irs, taxDue: e.toPay, setAside: plan.perMonth }), "text/calendar");
+    setSaved(t("Saved {file}: open it to add the 31 March reminder to your calendar.", { file: "wetiniowe-file-2026-tax.ics" }));
   }
 
   function taxPack() {
@@ -181,6 +188,7 @@ export default function Receipt({
       taxPackCSV(e, txns, found, (k) => !foundOff.includes(k), state.name),
       "text/csv;charset=utf-8",
     );
+    setSaved(t("Saved {file} to your downloads.", { file: "wetiniowe-2026-tax-pack.csv" }));
   }
 
   async function copySummary() {
@@ -196,7 +204,10 @@ export default function Receipt({
   const steps = [
     t("Confirm your Tax ID with {irs}.", { irs: state.irs }),
     t("Keep proof: rent receipt or tenancy agreement, pension statements, invoices and platform payout reports."),
-    t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0.", { year: TAX_YEAR, irs: state.irs }),
+    // Whether PAYE-only employees must file themselves is read differently by different sources.
+    salaryOnly
+      ? t("If PAYE from one employer was your only income, ask {irs} whether you must file yourself. With any other income, file by 31 March 2027.", { irs: state.irs })
+      : t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0. Filing late attracts penalties.", { year: TAX_YEAR, irs: state.irs }),
     owesNothing
       ? t("Nothing to pay this year. Check again if your income grows.")
       : `${t("Pay {tax} by 31 March 2027.", { tax: naira(e.toPay) })} ${planText}`,
@@ -238,16 +249,31 @@ export default function Receipt({
                   <p className="text-xs text-amber">{t("incl. {amount} you didn't confirm, counted to be safe", { amount: naira(totals.unsure) })}</p>
                 )}
                 {e.factor !== 1 && (
-                  <Line label={t("Projected to 12 months (×{x})", { x: (12 / e.months).toFixed(2) })} value={naira(e.grossIncome)} strong />
+                  <Line label={t("Projected to 12 months (×{x})", { x: (12 / e.months).toFixed(2) })} value={naira(Math.round(e.counted * e.factor))} />
+                )}
+                {credits > 0 && <Line label={t("Tax already taken, added back")} value={`+${naira(credits)}`} />}
+                {e.cryptoCost > 0 && <Line label={t("Crypto: what you paid for it")} value={`−${naira(e.cryptoCost)}`} tone="minus" />}
+                {(e.factor !== 1 || credits > 0 || e.cryptoCost > 0) && <Line label={t("Gross income")} value={naira(e.grossIncome)} strong />}
+                {e.factor === 1 && e.months < 12 && (
+                  <p className="text-xs text-amber">{t("Only {n} of 12 months, not projected: tick it on Edit reliefs for a full-year figure.", { n: e.months })}</p>
                 )}
               </div>
+
+              {r.reliefs.businessExpenses > 0 && (
+                <>
+                  <hr className="dashed-rule my-4" />
+                  <div className="receipt-line space-y-1" style={delayStyle(200)}>
+                    <Line label={t("Business and work costs")} value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />
+                    <Line label={t("Income after costs")} value={naira(Math.max(0, e.grossIncome - r.reliefs.businessExpenses))} strong />
+                  </div>
+                </>
+              )}
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line" style={delayStyle(240)}>
                 <p className="text-xs uppercase tracking-widest text-ink-2">{t("Reliefs")}</p>
                 <div className="mt-1 space-y-1">
                   {r.reliefs.rentRelief > 0 && <Line label={t("Rent relief (20%)")} value={`−${naira(r.reliefs.rentRelief)}`} tone="minus" />}
-                  {r.reliefs.businessExpenses > 0 && <Line label={t("Work costs")} value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />}
                   {r.reliefs.pension > 0 && <Line label={t("Pension")} value={`−${naira(r.reliefs.pension)}`} tone="minus" />}
                   {r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest > 0 && (
                     <Line
@@ -256,7 +282,7 @@ export default function Receipt({
                       tone="minus"
                     />
                   )}
-                  {r.reliefs.total === 0 && <p className="text-ink-2">{t("None added")}</p>}
+                  {r.reliefs.total - r.reliefs.businessExpenses === 0 && <p className="text-ink-2">{t("None added")}</p>}
                   <Line label={t("Taxable income")} value={naira(r.taxableIncome)} strong />
                 </div>
               </div>
@@ -276,14 +302,15 @@ export default function Receipt({
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line text-center" style={delayStyle(400)}>
-                {e.paye > 0 && (
+                {credits > 0 && (
                   <div className="mb-3 space-y-1 text-left">
                     <Line label={t("Tax for {year}", { year: TAX_YEAR })} value={naira(r.totalTax)} />
-                    <Line label={t("Already taken as PAYE")} value={`−${naira(e.paye)}`} tone="minus" />
+                    {e.paye > 0 && <Line label={t("Already taken as PAYE")} value={`−${naira(e.paye)}`} tone="minus" />}
+                    {e.wht > 0 && <Line label={t("Withholding tax credit")} value={`−${naira(e.wht)}`} tone="minus" />}
                   </div>
                 )}
                 <p className="text-xs uppercase tracking-widest">
-                  {e.paye > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+                  {credits > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
                 </p>
                 <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
                   <span className="marker marker-draw" style={delayStyle(480)}>
@@ -292,11 +319,15 @@ export default function Receipt({
                 </p>
                 {owesNothing ? (
                   <p className="mt-2 font-sans text-base font-semibold text-naira">
-                    {e.overpaid > 0
-                      ? t("PAYE covered it, with {amount} to spare: you may get that back when you file.", { amount: naira(e.overpaid) })
-                      : e.paye > 0
-                        ? t("PAYE covered it. You still need to file.")
-                        : t("You owe ₦0, but you still need to file.")}
+                    {e.minWageExempt
+                      ? t("Minimum-wage pay is exempt: ₦0 tax. Keep your payslips.")
+                      : e.overpaid > 0
+                        ? details.payeEstimated !== false && e.wht === 0
+                          ? t("Tax already taken covers it. Our PAYE figure is an estimate, so check your payslips before you expect a refund.")
+                          : t("Tax already taken covers it, with {amount} to spare: ask {irs} about a refund when you file.", { amount: naira(e.overpaid), irs: state.irs })
+                        : credits > 0
+                          ? t("Tax already taken covers it. You still need to file.")
+                          : t("You owe ₦0, but you still need to file.")}
                   </p>
                 ) : (
                   <>
@@ -332,11 +363,19 @@ export default function Receipt({
             </article>
           </div>
 
+          {details.payeAnswer === "unsure" && (
+            <p role="note" className="mt-4 flex gap-2 rounded-xl bg-amber-soft p-3 text-sm text-amber">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {t("You weren't sure whether your employer took PAYE. If they did, you owe less than this: check a payslip and answer Yes on Edit reliefs.")}
+            </p>
+          )}
+
           <div className="mt-6 space-y-6">
             <BandTimeline
               txns={txns}
               reliefs={r.reliefs.total}
               projectedFrom={e.factor !== 1 ? e.months : null}
+              yearTotal={e.grossIncome}
               who={who}
               t={t}
             />
@@ -374,8 +413,8 @@ export default function Receipt({
               <input type="checkbox" checked={hideAmounts} onChange={(ev) => setHideAmounts(ev.target.checked)} className="size-5 accent-naira" />
               {t("Hide my amounts on the card")}
             </label>
-            <p role="status" className="sr-only">
-              {copied ? t("Figures copied") : ""}
+            <p role="status" className={saved ? "rounded-xl bg-naira-soft px-3 py-2 text-center text-sm text-naira-2" : "sr-only"}>
+              {copied ? t("Figures copied") : (saved ?? "")}
             </p>
           </Reveal>
 
@@ -431,9 +470,21 @@ export default function Receipt({
               </a>{" "}
               {t("(reviewed 29 May 2026). The government has said a finance law will correct errors in the new acts, so check again before you file.")}
             </p>
-            <Button variant="ghost" onClick={onStartOver}>
-              <RotateCcw className="size-4" aria-hidden /> {t("Start over")}
-            </Button>
+            {confirmReset ? (
+              <span role="group" aria-label={t("Delete everything and start over?")} className="flex flex-wrap items-center gap-2 rounded-xl bg-stamp-soft p-3 text-ink">
+                <span className="w-full text-sm font-semibold">{t("Delete everything and start over? Your sorting can't be brought back.")}</span>
+                <Button variant="secondary" className="min-h-10 border-stamp px-3 text-sm text-stamp" onClick={onStartOver}>
+                  <RotateCcw className="size-4" aria-hidden /> {t("Yes, start over")}
+                </Button>
+                <Button variant="ghost" className="min-h-10 text-sm" onClick={() => setConfirmReset(false)}>
+                  {t("Keep it")}
+                </Button>
+              </span>
+            ) : (
+              <Button variant="ghost" onClick={() => setConfirmReset(true)}>
+                <RotateCcw className="size-4" aria-hidden /> {t("Start over")}
+              </Button>
+            )}
             <Button variant="ghost" onClick={onBack}>
               <PencilLine className="size-4" aria-hidden /> {t("Edit reliefs")}
             </Button>
@@ -464,6 +515,7 @@ export default function Receipt({
           </div>
           <div className="receipt flex w-[430px] flex-col justify-center px-9 py-12 font-mono text-2xl">
             <p className="text-center text-lg uppercase tracking-widest">My {TAX_YEAR} tax check</p>
+            {e.factor !== 1 && <p className="text-center text-base text-ink-2">{e.months} months of statements · tax for the year</p>}
             <hr className="dashed-rule my-6" />
             {hideAmounts ? (
               <>
@@ -476,7 +528,7 @@ export default function Receipt({
                 <Line label="Came in" value={nairaShort(totals.inflow)} />
                 <Line label="Income" value={nairaShort(e.counted)} />
                 <hr className="dashed-rule my-6" />
-                <p className="text-lg uppercase tracking-widest">{e.paye > 0 ? "Left to pay" : "Tax owed"}</p>
+                <p className="text-lg uppercase tracking-widest">{credits > 0 ? "Left to pay" : "Tax owed"}</p>
                 <p className="font-display text-6xl font-extrabold">
                   <span className="marker">{nairaShort(e.toPay)}</span>
                 </p>

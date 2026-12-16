@@ -3,7 +3,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
-import { buildTimeline } from "@/lib/timeline";
+import { buildTimeline, paceTimeline } from "@/lib/timeline";
 import type { ClassifiedTxn } from "@/lib/types";
 import type { T } from "./i18n";
 import { Reveal } from "./Reveal";
@@ -30,6 +30,7 @@ export default function BandTimeline({
   txns,
   reliefs,
   projectedFrom,
+  yearTotal,
   who,
   t,
 }: {
@@ -37,10 +38,16 @@ export default function BandTimeline({
   reliefs: number;
   /** Months in the statement when the receipt projects to a full year, else null. */
   projectedFrom: number | null;
+  /** The receipt's yearly income, used for the even pace when projecting. */
+  yearTotal: number;
   who: "you" | string;
   t: T;
 }) {
-  const tl = useMemo(() => buildTimeline(txns, reliefs), [txns, reliefs]);
+  // A projected receipt gets a projected chart, so the two never disagree.
+  const tl = useMemo(
+    () => (projectedFrom ? paceTimeline(yearTotal, reliefs, Number((txns.find((x) => x.date)?.date ?? "2026").slice(0, 4))) : buildTimeline(txns, reliefs)),
+    [projectedFrom, yearTotal, reliefs, txns],
+  );
   if (tl.points.length < 2) return null;
 
   const first = tl.thresholds[0];
@@ -54,7 +61,8 @@ export default function BandTimeline({
   let d = `M${PAD.l},${y(0)}`;
   let level = 0;
   for (const p of tl.points) {
-    d += ` H${x(p.date).toFixed(1)} V${y(p.total).toFixed(1)}`;
+    // An even pace is a straight line; real lines step up on the day money came in.
+    d += tl.pace ? ` L${x(p.date).toFixed(1)} ${y(p.total).toFixed(1)}` : ` H${x(p.date).toFixed(1)} V${y(p.total).toFixed(1)}`;
     level = p.total;
   }
   d += ` H${x(tl.points[tl.points.length - 1].date).toFixed(1)}`;
@@ -71,8 +79,12 @@ export default function BandTimeline({
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("Your year, line by line")}</p>
       <h2 id="timeline" className="mt-1 font-display text-xl leading-tight font-extrabold">
         {cross
-          ? t(yours ? "Your tax-free ₦800k ran out on {date}." : "{who}'s tax-free ₦800k ran out on {date}.", { date: shortDate(cross.date), who })
-          : t(yours ? "You stayed under the tax-free ₦800k all year." : "{who} stayed under the tax-free ₦800k all year.", { who })}
+          ? tl.pace
+            ? t("At this pace, the tax-free ₦800k runs out around {date}.", { date: shortDate(cross.date) })
+            : t(yours ? "Your tax-free ₦800k ran out on {date}." : "{who}'s tax-free ₦800k ran out on {date}.", { date: shortDate(cross.date), who })
+          : tl.pace
+            ? t("At this pace, you stay under the tax-free ₦800k all year.")
+            : t(yours ? "You stayed under the tax-free ₦800k all year." : "{who} stayed under the tax-free ₦800k all year.", { who })}
       </h2>
       <p className="mt-1 text-sm text-ink-2">
         {reliefs > 0
@@ -143,7 +155,11 @@ export default function BandTimeline({
         <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} stroke="var(--color-line)" strokeWidth="1.5" />
       </svg>
       {projectedFrom && (
-        <p className="mt-1 text-xs text-ink-3">{t("From the {n} months in your statement, before projecting to a full year.", { n: projectedFrom })}</p>
+        <p className="mt-1 text-xs text-ink-3">
+          {projectedFrom === 1
+            ? t("From 1 month of statements, spread evenly over the year like the receipt.")
+            : t("From {n} months of statements, spread evenly over the year like the receipt.", { n: projectedFrom })}
+        </p>
       )}
     </Reveal>
   );

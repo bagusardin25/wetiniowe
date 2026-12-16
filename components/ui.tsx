@@ -3,7 +3,7 @@
 import { ArrowLeft, Check, CircleHelp, X } from "lucide-react";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import type { Category } from "@/lib/types";
-import { LangToggle } from "./i18n";
+import { LangToggle, useT } from "./i18n";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -86,6 +86,7 @@ const STAMP: Record<Category, { label: string; className: string; Icon: typeof C
 
 /** A rubber stamp. `animate` thunks it down when its label changes; `delay` lands it later (cascades). */
 export function Stamp({ category, animate = false, delay }: { category: Category; animate?: boolean; delay?: number }) {
+  const { t } = useT();
   const s = STAMP[category];
   const late = delay !== undefined && delay > 0;
   return (
@@ -95,7 +96,7 @@ export function Stamp({ category, animate = false, delay }: { category: Category
       style={late ? ({ "--delay": `${delay}ms` } as CSSProperties) : undefined}
     >
       <s.Icon className="size-3" strokeWidth={3} aria-hidden />
-      {s.label}
+      {t(s.label)}
     </span>
   );
 }

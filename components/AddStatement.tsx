@@ -2,7 +2,8 @@
 
 import { ArrowLeftRight, ClipboardPaste, Download, FileSpreadsheet, FileText, KeyRound, Landmark, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { parseAlerts, parseStatementCSV, parseStatementSpreadsheet } from "@/lib/parse";
+import { convertToNaira, parseAlerts, parseStatementCSV, parseStatementSpreadsheet } from "@/lib/parse";
+import { parseTypedAmount } from "@/lib/money";
 import { isPdf, parseStatementPdf, PdfReadError } from "@/lib/pdf";
 import type { ParseResult } from "@/lib/types";
 import { ExcelReadError } from "@/lib/xlsx";
@@ -34,13 +35,19 @@ Acct: 01******89 Amt: NGN120,000.00 CR Desc: TRF FROM BRIGHT IDEAS LTD PAYMENT F
 
 You have received ₦60,000.00 from IBRAHIM MUSA on 21/11/2026.`;
 
+const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
+
 export default function AddStatement({
   mode,
+  pasteText,
+  onPasteText,
   accounts,
   onBack,
   onLoaded,
 }: {
   mode: "first" | "another";
+  pasteText: string;
+  onPasteText: (s: string) => void;
   accounts: string[];
   onBack: () => void;
   /** Returns an error to show when nothing new was added (e.g. the same file twice). */
@@ -49,7 +56,12 @@ export default function AddStatement({
   const { t } = useT();
   const another = mode === "another";
   const [tab, setTab] = useState<"csv" | "paste">("csv");
-  const [text, setText] = useState("");
+  const text = pasteText;
+  const setText = onPasteText;
+  // A statement in dollars (or pounds, euros) waits here for the user's exchange rate.
+  const [foreign, setForeign] = useState<{ parsed: ParseResult; src: Source } | null>(null);
+  const [rate, setRate] = useState("");
+  const rateId = useId();
   const [errors, setErrors] = useState<string[]>([]);
   const [suggestPaste, setSuggestPaste] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,6 +83,15 @@ export default function AddStatement({
     errorRef.current.focus({ preventScroll: true });
   }, [errors]);
 
+  // And for the exchange-rate prompt of a statement in another currency.
+  const foreignRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!foreign || !foreignRef.current) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    foreignRef.current.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+    foreignRef.current.querySelector("input")?.focus({ preventScroll: true });
+  }, [foreign]);
+
   // Same for the password prompt of a locked PDF, with the cursor ready in the field.
   useEffect(() => {
     if (!locked || !lockedRef.current) return;
@@ -80,7 +101,26 @@ export default function AddStatement({
   }, [locked]);
 
   function deliver(parsed: ParseResult, src: Source) {
+    if (parsed.currency) {
+      setForeign({ parsed, src });
+      setRate("");
+      return;
+    }
     const err = onLoaded([{ parsed, src }]);
+    if (err) setErrors([t(err)]);
+  }
+
+  /** A statement with money out but none in still gives a result: ₦0 income. */
+  const usable = (p: ParseResult) => p.txns.length > 0 || p.outflows.length > 0;
+
+  function convert(e: React.FormEvent) {
+    e.preventDefault();
+    const r = parseTypedAmount(rate);
+    if (!foreign || !r) return;
+    const parsed = convertToNaira(foreign.parsed, r);
+    parsed.warnings = [...parsed.warnings, `Converted from ${foreign.parsed.currency} at ₦${r.toLocaleString("en-NG")} per ${SYMBOL[foreign.parsed.currency ?? ""] ?? ""}1.`];
+    setForeign(null);
+    const err = onLoaded([{ parsed, src: foreign.src }]);
     if (err) setErrors([t(err)]);
   }
 
@@ -90,7 +130,7 @@ export default function AddStatement({
       const parsed = await parseStatementPdf(buffer, { password: pw });
       setLocked(null);
       setPassword("");
-      if (!parsed.txns.length) {
+      if (!usable(parsed)) {
         setSuggestPaste(true);
         setErrors(parsed.warnings);
       } else deliver(parsed, { kind: "file", name, sample: fromSample.current });
@@ -125,7 +165,7 @@ export default function AddStatement({
       const parsed = isSpreadsheet
         ? await parseStatementSpreadsheet(buffer)
         : parseStatementCSV(await file.text());
-      if (!parsed.txns.length) setErrors(parsed.warnings);
+      if (!usable(parsed)) setErrors(parsed.warnings);
       else deliver(parsed, { kind: "file", name: file.name, sample: fromSample.current });
     } catch (err) {
       if (err instanceof ExcelReadError) {
@@ -177,7 +217,7 @@ export default function AddStatement({
 
   function onPaste() {
     const parsed = parseAlerts(text);
-    if (!parsed.txns.length) setErrors(parsed.warnings);
+    if (!usable(parsed)) setErrors(parsed.warnings);
     else deliver(parsed, { kind: "paste" });
   }
 
@@ -268,11 +308,10 @@ export default function AddStatement({
             >
               <p className="flex items-center gap-2 font-semibold">
                 <KeyRound className="size-5 text-amber" aria-hidden />
-                {locked.name} is password-protected
+                {t("{name} is password-protected", { name: locked.name })}
               </p>
               <p className="text-sm text-ink-2">
-                Banks and apps usually send the password in the same email or SMS as the statement. It is used only in this tab to
-                open the file.
+                {t("Banks and apps usually send the password in the same email or SMS as the statement. It is used only in this tab to open the file.")}
               </p>
               <label htmlFor={passwordId} className="sr-only">
                 PDF password
@@ -290,12 +329,12 @@ export default function AddStatement({
                   className="min-h-12 min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-receipt px-3 font-mono focus:border-naira focus:outline-none"
                 />
                 <Button type="submit" disabled={!password || busy}>
-                  {busy ? "Opening…" : "Unlock"}
+                  {busy ? t("Opening…") : t("Unlock")}
                 </Button>
               </div>
               {locked.wrong && (
                 <p id={`${passwordId}-err`} className="text-sm font-semibold text-stamp">
-                  That password didn&apos;t open it. Check the email or SMS that came with the statement.
+                  {t("That password didn't open it. Check the email or SMS that came with the statement.")}
                 </p>
               )}
             </form>
@@ -412,6 +451,51 @@ export default function AddStatement({
         </section>
       )}
 
+      {foreign && (
+        <form
+          ref={foreignRef}
+          onSubmit={convert}
+          className="animate-rise mt-5 space-y-3 rounded-2xl border-2 border-amber/50 bg-amber-soft/60 p-4"
+          aria-labelledby={`${rateId}-h`}
+        >
+          <p id={`${rateId}-h`} className="font-semibold">
+            {t("This statement is in {currency}, not naira", { currency: foreign.parsed.currency ?? "" })}
+          </p>
+          <p className="text-sm text-ink-2">
+            {t("Tax is worked out in naira. Enter the official CBN rate for the period the money came in; we don't guess it.")}
+          </p>
+          <label htmlFor={rateId} className="block text-sm font-semibold">
+            {t("Naira for {symbol}1", { symbol: SYMBOL[foreign.parsed.currency ?? ""] ?? "" })}
+          </label>
+          <div className="flex gap-2">
+            <input
+              id={rateId}
+              inputMode="decimal"
+              autoComplete="off"
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
+              placeholder="1,500"
+              className="min-h-12 min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-receipt px-3 font-mono focus:border-naira focus:outline-none"
+            />
+            <Button type="submit" disabled={!parseTypedAmount(rate)}>
+              {t("Convert")}
+            </Button>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const { parsed, src } = foreign;
+              setForeign(null);
+              const err = onLoaded([{ parsed: { ...parsed, currency: undefined }, src }]);
+              if (err) setErrors([t(err)]);
+            }}
+            className="cursor-pointer text-sm text-ink-2 underline underline-offset-2 hover:text-ink"
+          >
+            {t("It's actually in naira")}
+          </button>
+        </form>
+      )}
+
       {errors.length > 0 && (
         <div
           ref={errorRef}
@@ -443,9 +527,14 @@ export default function AddStatement({
 
       <p className="mt-8 flex items-start gap-2 text-sm text-ink-3">
         <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-        {t(
-          "Your statement (and its PDF password) is read in this browser tab. It is never uploaded. Only unclear narrations, with account and phone numbers removed, may be sent for an AI suggestion.",
-        )}
+        <span>
+          {t(
+            "Your statement (and its PDF password) is read in this browser tab. It is never uploaded. Only unclear narrations, with account numbers, phone numbers and names removed, may be sent for an AI suggestion.",
+          )}{" "}
+          <a href="/privacy" className="underline hover:text-ink">
+            {t("Privacy")}
+          </a>
+        </span>
       </p>
     </div>
   );

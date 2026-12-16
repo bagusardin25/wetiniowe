@@ -75,5 +75,11 @@ export function AnimatedNumber({
     return () => cancelAnimationFrame(raf);
   }, [value, duration, delay, reduced]);
 
-  return <span className={`tabular-nums ${className}`}>{format(reduced ? value : display)}</span>;
+  // Screen readers get the final figure at once, not ₦0 or a number mid-roll.
+  return (
+    <span className={`tabular-nums ${className}`}>
+      <span aria-hidden>{format(reduced ? value : display)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </span>
+  );
 }
