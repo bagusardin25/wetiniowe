@@ -35,6 +35,18 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 | Sample statements (3 personas) | **sample data**, made up for the demo |
 | AI suggestions for unclear narrations | real route: `app/api/classify/route.ts` + `lib/classify-ai.ts` (Claude Haiku 5.5, structured output, tested validation and sanitising). The live site uses the labelled demo stand-in until `ANTHROPIC_API_KEY` and `NEXT_PUBLIC_USE_MOCK=false` are set. |
 
+## How accurate is the AI?
+
+Measured on 16 Dec 2026 with Claude Haiku 5.5, 3 runs each. Expected labels were written by hand before reading any AI output (`evals/`).
+
+| Test set | Inflows | Result |
+|---|---|---|
+| 6 demo statements (CSV, Excel, PDF, pasted alerts) | 172 (₦60.0m) | rules 126/126 correct; AI 46/46 in every run; **100%** end to end, same label in all runs |
+| 30 new narrations (Pidgin, abbreviations, shared bills, bare names), before fixes | 30 | **96.7%** (86.7% counting only first-choice labels). Found two failure types: first names that are English words ("Blessing", "Gift") and goods ("2 bags of rice") read as support |
+| 15 fresh narrations, after fixing those | 15 | **93.3%** in every run, same label in all runs (14/14). Remaining miss: a shared cost ("our group assignment printing") read as income |
+
+What this means in practice: the AI only sees lines the rules can't decide, every label can be changed with one tap, and unanswered lines count as income so the estimate never under-reports. Results: `evidence/ai-accuracy-*.json`. Reproduce with `npm run eval:demo` (needs the dev server and `ANTHROPIC_API_KEY`; costs a fraction of a cent). Small, self-labelled sets: treat these as a sanity check, not a benchmark.
+
 ## Honest limits
 
 - An estimate, not tax advice. The government has acknowledged errors in the new tax acts and is preparing a corrective finance law.
