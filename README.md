@@ -8,6 +8,10 @@
 
 [Live demo](https://wetiniowe.vercel.app) · [Video ≤ 2:00 on X](#) (not yet) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
 
+<p align="center">
+  <img src="docs/screenshots/desktop-home.png" alt="WetinIOwe landing page: 'Your inflow no be your income.' with a stamped example statement and three sample people to try" width="100%">
+</p>
+
 ## The problem
 
 Since the new tax law took effect on 1 January 2026, many Nigerians believe every bank transfer will be taxed, and some now write "gift" on every transfer ([ICIR](https://www.icirnigeria.org/nigerians-are-writing-gift-on-bank-transfers-to-evade-tax-why-it-wont-work/)). Freelancers, creators, traders and remote workers often have no employer running PAYE for them, and they must file their first return under the new law by 31 March 2027. Most of them can't tell which of their inflows count as income.
@@ -20,6 +24,37 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 4. Read the tax receipt: inflow vs income, 2026 tax, what to set aside each month until 31 March, when your tax-free ₦800k ran out, and what the "every transfer is taxed" myth would have cost.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
 6. To run it locally: `npm install && npm run verify` (lint, typecheck, 438 unit tests, production build).
+
+## Screenshots
+
+Taken from the live app on 17 Dec 2026, using the fictional sample statements.
+
+**On a phone** (most people will open it from a link on X or WhatsApp)
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/mobile-home.png" alt="Phone: landing page with the deadline countdown, the headline and sample statements" width="250"><br><sub><b>Start</b>: 104 days to file, try a sample in one tap</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/mobile-sorting-machine.png" alt="Phone: the sorting machine stamping real narrations as income or not income, with live counts" width="250"><br><sub><b>Sorting machine</b>: real lines stamped, with the real counts</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/mobile-sort.png" alt="Phone: sorted list with came in ₦15.4m, counts as income ₦11.2m and an Ask me line" width="250"><br><sub><b>Sort</b>: ₦15.4m came in, ₦11.2m counts; tap to change any stamp</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mobile-reliefs.png" alt="Phone: reliefs found in money out — rent and work subscriptions, ₦490,000 off taxable income" width="250"><br><sub><b>Reliefs found</b> in money out: ₦490k off taxable income</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-receipt.png" alt="Phone: thermal-style tax receipt showing ₦1,713,840 tax for 2026 and a SORTED stamp" width="250"><br><sub><b>Tax receipt</b>: costs, reliefs, bands, what to set aside</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-timeline.png" alt="Phone: chart of income through the year showing the tax-free ₦800k ran out on 4 Feb, and a what-if slider" width="250"><br><sub><b>Your year</b>: when the tax-free ₦800k ran out, plus what-if</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
+  </tr>
+</table>
+
+**On a laptop**
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop-sort.png" alt="Desktop: GTBank and Kuda statements sorted together, 2 transfers between own accounts matched" width="100%"><br><sub><b>Two accounts</b>: GTBank + Kuda, transfers between them matched and not counted twice</sub></td>
+    <td width="50%"><img src="docs/screenshots/desktop-receipt.png" alt="Desktop: tax receipt beside the myth card, share, WhatsApp, calendar reminder and tax pack buttons" width="100%"><br><sub><b>Receipt</b>: pension and rent found, the myth's cost, and files to take away</sub></td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -139,6 +174,7 @@ components/       screens (home, add statement, sorting machine, sort, reliefs, 
 lib/              tax engine, parsers, rules, account matching, reliefs, redaction, exports (+ *.test.ts)
 evals/            AI accuracy evals with hand-written expected labels
 evidence/         recorded eval and live API results
+docs/screenshots/ README screenshots of the live app
 public/samples/   fictional sample statements
 scripts/          sample PDF generator, pdf.js worker copy
 ```
