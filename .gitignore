@@ -47,3 +47,6 @@ next-env.d.ts
 # internal working notes stay local: README.md is the only published markdown
 *.md
 !README.md
+
+# pdf.js worker, copied from node_modules on install
+/public/pdf.worker.min.mjs
