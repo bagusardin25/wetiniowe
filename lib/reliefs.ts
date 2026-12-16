@@ -2,7 +2,7 @@
 // insurance, and costs of earning the income. The user confirms every one.
 
 import { similarKey } from "./classify";
-import { rentRelief } from "./tax";
+import { rentForOneYear, rentRelief } from "./tax";
 import type { Details, StatementPeriod, Txn } from "./types";
 
 export type ReliefField = "annualRent" | "pensionAnnual" | "nhfAnnual" | "nhisAnnual" | "lifeInsuranceAnnual" | "businessExpensesAnnual";
@@ -149,11 +149,11 @@ const EQUIPMENT = /\b(RING ?LIGHT|TRIPOD|MICROPHONE|MIC|CAMERA|GIMBAL|LENS|MONIT
  * What the ticked groups take off taxable income: rent counts at 20% (up to ₦500k);
  * the rest count in full. `paid` is the money that went out.
  */
-export function foundValue(groups: FoundGroup[], on: (key: string) => boolean): { paid: number; relief: number } {
+export function foundValue(groups: FoundGroup[], on: (key: string) => boolean, rentYears?: number): { paid: number; relief: number } {
   const used = groups.filter((g) => on(g.key));
   const paid = used.reduce((s, g) => s + g.annual, 0);
   const rent = used.filter((g) => g.field === "annualRent").reduce((s, g) => s + g.annual, 0);
-  return { paid, relief: paid - rent + rentRelief(rent) };
+  return { paid, relief: paid - rent + rentRelief(rentForOneYear(rent, rentYears)) };
 }
 
 /** Set each relief field to the sum of the groups that are switched on. Fields with no group are left alone. */

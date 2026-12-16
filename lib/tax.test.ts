@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeOldTax, computeTax, rentRelief } from "./tax";
+import { computeOldTax, computeTax, rentForOneYear, rentRelief, rentYearsOf } from "./tax";
 
 const base = {
   grossIncome: 0,
@@ -80,5 +80,24 @@ describe("computeOldTax — pre-2026 PITA (Finance Act 2020 CRA + 7%–24% bands
 
   it("returns zero tax on zero income", () => {
     expect(computeOldTax(base)).toMatchObject({ cra: 0, taxableIncome: 0, totalTax: 0, effectiveRate: 0 });
+  });
+});
+
+describe("rent paid for several years at once", () => {
+  const base = { grossIncome: 10_000_000, annualRent: 0, pensionAnnual: 0, nhfAnnual: 0, nhisAnnual: 0, lifeInsuranceAnnual: 0, mortgageInterestAnnual: 0, businessExpensesAnnual: 0 };
+
+  it("gives relief on one year's share", () => {
+    expect(rentForOneYear(1_800_000, 2)).toBe(900_000);
+    expect(computeTax({ ...base, annualRent: 1_800_000, rentYears: 2 }).reliefs.rentRelief).toBe(180_000);
+    expect(computeTax({ ...base, annualRent: 1_800_000 }).reliefs.rentRelief).toBe(360_000);
+  });
+
+  it("still caps at ₦500,000 and treats odd inputs as one year", () => {
+    expect(computeTax({ ...base, annualRent: 9_000_000, rentYears: 3 }).reliefs.rentRelief).toBe(500_000);
+    expect(rentYearsOf(undefined)).toBe(1);
+    expect(rentYearsOf(0)).toBe(1);
+    expect(rentYearsOf(Number.NaN)).toBe(1);
+    expect(rentYearsOf(9)).toBe(5);
+    expect(rentRelief(rentForOneYear(600_000, 1))).toBe(120_000);
   });
 });

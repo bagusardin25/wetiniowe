@@ -38,11 +38,21 @@ export function rentRelief(annualRent: number): number {
   return Math.min(RENT_RELIEF_CAP, Math.round(nonNeg(annualRent) * RENT_RELIEF_RATE));
 }
 
+/** Whole years a rent payment covers, 1 to 5 (anything else counts as 1). */
+export function rentYearsOf(years: number | undefined): number {
+  return Number.isFinite(years) && (years as number) >= 1 ? Math.min(5, Math.round(years as number)) : 1;
+}
+
+/** One year's share of rent paid upfront for several years: the relief is 20% of a year's rent. */
+export function rentForOneYear(rentPaid: number, years?: number): number {
+  return Math.round(nonNeg(rentPaid) / rentYearsOf(years));
+}
+
 export function computeTax(input: TaxInput): TaxResult {
   const gross = Math.round(nonNeg(input.grossIncome));
 
   const reliefs = {
-    rentRelief: rentRelief(input.annualRent),
+    rentRelief: rentRelief(rentForOneYear(input.annualRent, input.rentYears)),
     pension: Math.round(nonNeg(input.pensionAnnual)),
     nhf: Math.round(nonNeg(input.nhfAnnual)),
     nhis: Math.round(nonNeg(input.nhisAnnual)),

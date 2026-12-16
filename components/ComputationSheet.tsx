@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { Estimate } from "@/lib/estimate";
 import { naira, percent } from "@/lib/money";
 import type { StateInfo } from "@/lib/states";
-import { TAX_YEAR } from "@/lib/tax";
+import { rentForOneYear, rentYearsOf, TAX_YEAR } from "@/lib/tax";
 import type { Details, StatementPeriod } from "@/lib/types";
 import type { T } from "./i18n";
 import { Button } from "./ui";
@@ -196,7 +196,13 @@ export default function ComputationSheet({
                 <Row
                   label={en("Rent relief (20% of rent paid, capped at ₦500,000)")}
                   value={r.reliefs.rentRelief > 0 ? `−${naira(r.reliefs.rentRelief)}` : naira(0)}
-                  note={details.annualRent > 0 ? en("Annual rent declared: {amount}", { amount: naira(details.annualRent) }) : undefined}
+                  note={
+                    details.annualRent > 0
+                      ? rentYearsOf(details.rentYears) > 1
+                        ? en("Rent paid: {amount} for {n} years, so one year is {year}", { amount: naira(details.annualRent), n: rentYearsOf(details.rentYears), year: naira(rentForOneYear(details.annualRent, details.rentYears)) })
+                        : en("Annual rent declared: {amount}", { amount: naira(details.annualRent) })
+                      : undefined
+                  }
                 />
                 {r.reliefs.pension > 0 && <Row label={en("Pension contributions (RSA / micro-pension)")} value={`−${naira(r.reliefs.pension)}`} />}
                 {otherReliefs > 0 && <Row label={en("NHF, NHIS, life insurance & owner-occupier mortgage interest")} value={`−${naira(otherReliefs)}`} />}
