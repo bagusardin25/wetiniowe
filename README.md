@@ -43,8 +43,7 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
     <td align="center"><img src="docs/screenshots/mobile-timeline.png" alt="Phone: chart of income through the year showing the tax-free ₦800k ran out on 4 Feb, and a what-if slider" width="250"><br><sub><b>Your year</b>: when the tax-free ₦800k ran out, plus what-if</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen</sub></td>
-    <td colspan="2"></td>
+    <td align="center" colspan="3"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
   </tr>
 </table>
 
