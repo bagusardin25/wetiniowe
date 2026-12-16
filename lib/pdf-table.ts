@@ -99,6 +99,10 @@ function columnFor(it: PdfTextItem, cols: Column[]): number {
   return best;
 }
 
+const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?$/i;
+// Where a wrapped narration continues: real description columns first, then payee-like ones, "Reference" last.
+const TEXT_COL_PREFS = [/narration|description|details|remarks|particulars|memo/i, /payee|beneficiary|transaction/i, /reference/i];
+
 const NOISE = /^(page\s*\d+(\s*of\s*\d+)?|opening balance|closing balance|balance b\/f|balance c\/f|total|sub\s*total|brought forward|carried forward)\b/i;
 
 /** Rows for a statement with a header line: [header, ...data rows]. Null when no header is found. */
@@ -107,7 +111,7 @@ export function headerTableRows(lines: PdfLine[]): string[][] | null {
   if (hIdx < 0) return null;
   const cols = columnsFrom(lines[hIdx]);
   const dateCol = cols.findIndex((c) => HEADER_DATE.test(c.name));
-  const textCol = cols.findIndex((c) => !c.numeric && HEADER_TEXT.test(c.name));
+  const textCol = TEXT_COL_PREFS.map((re) => cols.findIndex((c) => !c.numeric && re.test(c.name))).find((i) => i >= 0) ?? -1;
   const headerSig = lineText(lines[hIdx]).toLowerCase();
   const rows: string[][] = [cols.map((c) => c.name)];
   let lastRow: { page: number; y: number } | null = null;
@@ -125,12 +129,13 @@ export function headerTableRows(lines: PdfLine[]): string[][] | null {
     const hasMoney = cols.some((c, i) => c.numeric && cells[i] && parseAmount(cells[i]) !== null);
     const prev = rows.length > 1 ? rows[rows.length - 1] : null;
     if (!hasDate && !hasMoney) {
-      // A wrapped narration line: text only in the narration column, right under
-      // the row above. Anything else (footers, disclaimers, totals) is dropped.
-      const onlyText = textCol >= 0 && cells.every((c, i) => !c || i === textCol);
+      // A wrapped narration line, right under the row above: text in the narration
+      // column, optionally beside the time half of a two-line "date / time" cell.
+      // Anything else (footers, disclaimers, totals) is dropped.
+      const onlyText = textCol >= 0 && cells.every((c, i) => !c || i === textCol || TIME_ONLY.test(c));
       const close = lastRow !== null && lastRow.page === l.page && lastRow.y - l.y <= 22;
       if (prev && onlyText && close) {
-        prev[textCol] = `${prev[textCol]} ${cells[textCol]}`.trim();
+        if (cells[textCol]) prev[textCol] = `${prev[textCol]} ${cells[textCol]}`.trim();
         lastRow = { page: l.page, y: l.y };
       }
       continue;
