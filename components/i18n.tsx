@@ -74,7 +74,7 @@ export function LangToggle({ className = "", compact = false }: { className?: st
           aria-pressed={lang === key}
           aria-label={key === "en" ? "English" : "Nigerian Pidgin"}
           onClick={() => setLang(key)}
-          className={`min-h-8 cursor-pointer rounded-full px-2.5 transition-colors ${lang === key ? "bg-ink text-receipt" : "text-ink-2 hover:text-ink"}`}
+          className={`min-h-8 cursor-pointer rounded-full transition-colors ${compact ? "px-2" : "px-2.5"} ${lang === key ? "bg-ink text-receipt" : "text-ink-2 hover:text-ink"}`}
         >
           {label}
         </button>

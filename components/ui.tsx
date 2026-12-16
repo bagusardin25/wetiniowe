@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Check, CircleHelp, X } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import type { Category } from "@/lib/types";
 import { LangToggle } from "./i18n";
 
@@ -51,7 +51,7 @@ export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 |
               Step {step} of {STEPS.length}
             </p>
           )}
-          <h1 className="truncate font-display text-xl font-bold leading-tight">{title}</h1>
+          <h1 className="font-display text-lg leading-tight font-bold text-balance sm:text-xl">{title}</h1>
         </div>
         <LangToggle compact />
       </div>
@@ -84,10 +84,16 @@ const STAMP: Record<Category, { label: string; className: string; Icon: typeof C
   unsure: { label: "Ask me", className: "text-amber", Icon: CircleHelp },
 };
 
-export function Stamp({ category, animate = false }: { category: Category; animate?: boolean }) {
+/** A rubber stamp. `animate` thunks it down when its label changes; `delay` lands it later (cascades). */
+export function Stamp({ category, animate = false, delay }: { category: Category; animate?: boolean; delay?: number }) {
   const s = STAMP[category];
+  const late = delay !== undefined && delay > 0;
   return (
-    <span key={animate ? category : undefined} className={`stamp ${s.className} ${animate ? "animate-thunk" : ""}`}>
+    <span
+      key={animate || late ? category : undefined}
+      className={`stamp ${s.className} ${late ? "stamp-in" : animate ? "animate-thunk" : ""}`}
+      style={late ? ({ "--delay": `${delay}ms` } as CSSProperties) : undefined}
+    >
       <s.Icon className="size-3" strokeWidth={3} aria-hidden />
       {s.label}
     </span>
