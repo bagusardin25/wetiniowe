@@ -12,6 +12,7 @@ import { getPersona, type Persona } from "@/lib/samples";
 import { clearSession, saveSession, type SavedSession, type SavedSource } from "@/lib/session";
 import type { Category, ClassifiedTxn, Details, ParseResult, StatementPeriod } from "@/lib/types";
 import AddStatement from "./AddStatement";
+import Analyzing, { type AnalysisSummary } from "./Analyzing";
 import DetailsForm from "./DetailsForm";
 import Home from "./Home";
 import { useHtmlLang } from "./i18n";
@@ -70,6 +71,7 @@ export default function WetinApp() {
   const [addMode, setAddMode] = useState<"first" | "another">("first");
   const [remember, setRemember] = useState(false);
   const [furthest, setFurthest] = useState<"sort" | "receipt">("sort");
+  const [analysis, setAnalysis] = useState<AnalysisSummary | null>(null);
   const runId = useRef(0);
 
   const source = accounts[0]?.source ?? null;
@@ -179,6 +181,26 @@ export default function WetinApp() {
         merged,
       );
 
+      // The sorting machine plays while the AI request runs, unless the user asked for less motion.
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!calm) {
+        const counts = { income: 0, not_income: 0, unsure: 0 };
+        for (const t of labelled) counts[t.category]++;
+        setAnalysis({
+          lines: labelled.length,
+          accounts: next.length,
+          matched: matches.length,
+          income: counts.income,
+          notIncome: counts.not_income,
+          unsure: counts.unsure,
+          reliefs: foundNow.length,
+          preview: [...labelled]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(0, 10)
+            .map((t) => ({ narration: t.narration, amount: t.amount, category: t.category })),
+        });
+      }
+
       setAccounts(next);
       setOwnTransfers(matches);
       setTxns(labelled);
@@ -232,6 +254,7 @@ export default function WetinApp() {
       setRemember(s.remember);
       setFurthest(s.step);
       setAi("done");
+      setAnalysis(null);
       go(s.step);
     },
     [go],
@@ -271,6 +294,7 @@ export default function WetinApp() {
     setFoundOff([]);
     setRemember(false);
     setAi("idle");
+    setAnalysis(null);
     go("home");
   }, [go]);
 
@@ -301,7 +325,20 @@ export default function WetinApp() {
           onLoaded={(loads) => loadStatements(loads, addMode)}
         />
       )}
-      {view === "sort" && (
+      {view === "sort" && analysis && (
+        <Analyzing
+          summary={analysis}
+          onDone={() => {
+            setAnalysis(null);
+            window.scrollTo({ top: 0 });
+          }}
+          onBack={() => {
+            setAnalysis(null);
+            back();
+          }}
+        />
+      )}
+      {view === "sort" && !analysis && (
         <SortView
           txns={txns}
           source={source}
