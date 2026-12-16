@@ -7,7 +7,8 @@ import { classifyAll } from "@/lib/classify";
 import { DEFAULT_DETAILS } from "@/lib/defaults";
 import { periodOf } from "@/lib/parse";
 import { estimatePaye, salaryLines } from "@/lib/paye";
-import { applyFound, defaultOff, detectReliefs } from "@/lib/reliefs";
+import { applyFound, defaultOff, detectReliefs, syncFoundOnProjection } from "@/lib/reliefs";
+import { applySenderRules, clearSenderRules, loadSenderRules, saveSenderRules } from "@/lib/rules-store";
 import { getPersona, type Persona } from "@/lib/samples";
 import { clearSession, saveSession, type SavedSession, type SavedSource } from "@/lib/session";
 import type { Category, ClassifiedTxn, Details, ParseResult, StatementPeriod } from "@/lib/types";
@@ -29,7 +30,10 @@ export type Loaded = { parsed: ParseResult; src: Source };
 
 interface LoadedAccount extends Account {
   source: Source;
+  period?: StatementPeriod | null;
 }
+
+const isSampleSrc = (s: Source | null | undefined) => s?.kind === "sample" || (s?.kind === "file" && !!s.sample);
 
 function labelFor(src: Source): string {
   if (src.kind === "sample") return `${src.persona.name}'s bank`;
@@ -52,9 +56,14 @@ const fromSaved = (s: SavedSource): Source | null => {
   return persona ? { kind: "sample", persona } : null;
 };
 
-/** Earliest start and latest end across the statements, in months. */
-function mergedPeriod(accounts: Account[]): StatementPeriod | null {
-  return periodOf(accounts.flatMap((a) => a.txns));
+/** Earliest start and latest end across all statements (credits, outflows, and declared headers). */
+function mergedPeriod(accounts: LoadedAccount[]): StatementPeriod | null {
+  const synth = accounts.flatMap((a) => [
+    ...a.txns,
+    ...a.outflows,
+    ...(a.period ? [{ id: "p0", date: a.period.from, narration: "", amount: 0 }, { id: "p1", date: a.period.to, narration: "", amount: 0 }] : []),
+  ]);
+  return periodOf(synth);
 }
 
 export default function WetinApp() {
@@ -72,20 +81,25 @@ export default function WetinApp() {
   const [remember, setRemember] = useState(false);
   const [furthest, setFurthest] = useState<"sort" | "receipt">("sort");
   const [analysis, setAnalysis] = useState<AnalysisSummary | null>(null);
+  const [rememberedApplied, setRememberedApplied] = useState(0);
+  const [savedRuleCount, setSavedRuleCount] = useState(0);
   // Pasted alerts survive going back from the next screen.
   const [pasteText, setPasteText] = useState("");
   const runId = useRef(0);
 
   const source = accounts[0]?.source ?? null;
 
-  // Reliefs found in money out, leaving out the debits that were transfers to your own accounts.
-  const found = useMemo(() => {
+  // Money out excluding transfers to your own accounts.
+  const nonOwnOutflows = useMemo(() => {
     const ownOut = new Set(ownTransfers.map((m) => m.outId));
-    return detectReliefs(
-      accounts.flatMap((a) => a.outflows).filter((o) => !ownOut.has(o.id)),
-      period,
-    );
-  }, [accounts, ownTransfers, period]);
+    return accounts.flatMap((a) => a.outflows).filter((o) => !ownOut.has(o.id));
+  }, [accounts, ownTransfers]);
+
+  // Reliefs found in money out, projected to 12 months only when full-year projection is on.
+  const found = useMemo(
+    () => detectReliefs(nonOwnOutflows, period, details.projectToFullYear),
+    [nonOwnOutflows, period, details.projectToFullYear],
+  );
 
   // Salary that may have had PAYE taken out already, for the question on the reliefs screen.
   const salary = useMemo(() => {
@@ -96,11 +110,13 @@ export default function WetinApp() {
     return { count: lines.length, total, estimate: estimatePaye(total * factor) };
   }, [txns, period, details.projectToFullYear]);
 
-  // Crypto sales the user counted as income: the reliefs screen asks what they cost.
+  // Crypto sales counted as income (including unanswered ones, which count to be safe): ask what they cost.
   const crypto = useMemo(() => {
-    const lines = txns.filter((t) => t.reason === "crypto_sale" && t.category === "income");
-    return { count: lines.length, total: lines.reduce((s, t) => s + t.amount, 0) };
-  }, [txns]);
+    const lines = txns.filter((t) => t.reason === "crypto_sale" && t.category !== "not_income");
+    const months = period?.months ?? 12;
+    const factor = details.projectToFullYear && months < 12 ? 12 / months : 1;
+    return { count: lines.length, total: Math.round(lines.reduce((s, t) => s + t.amount, 0) * factor) };
+  }, [txns, period, details.projectToFullYear]);
 
   // Browser back button moves between steps instead of leaving the app.
   useEffect(() => {
@@ -180,19 +196,26 @@ export default function WetinApp() {
         if (fresh.dropped && !fresh.txns.length && !fresh.outflows.length) continue;
         const label = uniqueLabel(labelFor(src), next.map((a) => a.label));
         if (fresh.dropped) notes.push(`${fresh.dropped} ${fresh.dropped === 1 ? "line was" : "lines were"} already in another statement (the dates overlap), so ${fresh.dropped === 1 ? "it is" : "they are"} counted once.`);
-        next.push({ ...tagAccount({ txns: fresh.txns, outflows: fresh.outflows }, next.length, label), source: src });
+        next.push({ ...tagAccount({ txns: fresh.txns, outflows: fresh.outflows }, next.length, label), source: src, period: parsed.period });
       }
       if (next.length === base.length) return "You already added this statement.";
 
       const known = new Map((mode === "first" ? [] : txns).map((t) => [t.id, t]));
       const added = next.slice(base.length).flatMap((a) => a.txns);
       const matches = matchOwnTransfers(next);
-      const labelled = applyOwnTransfers([...known.values(), ...classifyAll(added)], matches);
+      const baseLabelled = applyOwnTransfers([...known.values(), ...classifyAll(added)], matches);
+      const allSample = next.every((a) => isSampleSrc(a.source));
+      const storedRules = allSample ? {} : loadSenderRules();
+      const ruled = allSample ? { txns: baseLabelled, applied: 0 } : applySenderRules(baseLabelled, storedRules);
+      const labelled = ruled.txns;
       const merged = mergedPeriod(next);
       const ownOut = new Set(matches.map((m) => m.outId));
+      // Stretching one or two months to a year is a guess: leave it to the user.
+      const project = mode === "first" ? (preset?.projectToFullYear ?? (merged?.months ?? 12) >= 3) : details.projectToFullYear;
       const foundNow = detectReliefs(
         next.flatMap((a) => a.outflows).filter((o) => !ownOut.has(o.id)),
         merged,
+        project,
       );
 
       // The sorting machine plays while the AI request runs, unless the user asked for less motion.
@@ -200,6 +223,7 @@ export default function WetinApp() {
       if (!calm) {
         const counts = { income: 0, not_income: 0, unsure: 0 };
         for (const t of labelled) counts[t.category]++;
+        const aiLines = labelled.filter((t) => t.category === "unsure" && t.source === "rule" && t.reason !== "crypto_sale").length;
         setAnalysis({
           lines: labelled.length,
           accounts: next.length,
@@ -207,6 +231,7 @@ export default function WetinApp() {
           income: counts.income,
           notIncome: counts.not_income,
           unsure: counts.unsure,
+          aiLines,
           reliefs: foundNow.length,
           preview: [...labelled]
             .sort((a, b) => a.date.localeCompare(b.date))
@@ -218,6 +243,8 @@ export default function WetinApp() {
       setAccounts(next);
       setOwnTransfers(matches);
       setTxns(labelled);
+      setRememberedApplied(ruled.applied);
+      setSavedRuleCount(allSample ? 0 : Object.keys(storedRules).length);
       setPeriod(merged);
       const noneIn = !labelled.length;
       setWarnings([
@@ -229,9 +256,8 @@ export default function WetinApp() {
         const off = defaultOff(foundNow);
         setFoundOff(off);
         setFurthest("sort");
-        // Stretching one or two months to a year is a guess: leave it to the user.
         setDetails(
-          applyFound({ ...DEFAULT_DETAILS, projectToFullYear: (merged?.months ?? 12) >= 3, ...preset }, foundNow, (k) => !off.includes(k)),
+          applyFound({ ...DEFAULT_DETAILS, projectToFullYear: project, ...preset }, foundNow, (k) => !off.includes(k)),
         );
       } else {
         // New "looks like rent" groups start unticked when a payment that says rent exists.
@@ -244,7 +270,7 @@ export default function WetinApp() {
       void askAi(labelled);
       return null;
     },
-    [accounts, txns, found, foundOff, go, askAi],
+    [accounts, txns, details.projectToFullYear, found, foundOff, go, askAi],
   );
 
   const loadStatement = useCallback(
@@ -284,12 +310,30 @@ export default function WetinApp() {
 
   const undoSnapshot = useRef<ClassifiedTxn[] | null>(null);
 
-  const relabel = useCallback((ids: string[], category: Category) => {
-    const set = new Set(ids);
-    setTxns((prev) => {
-      undoSnapshot.current = prev;
-      return prev.map((t) => (set.has(t.id) ? { ...t, category, source: "user" } : t));
-    });
+  const relabel = useCallback(
+    (ids: string[], category: Category) => {
+      const set = new Set(ids);
+      const recordRule = !accounts.every((a) => isSampleSrc(a.source)) && (category === "income" || category === "not_income");
+      if (recordRule) {
+        const matchedIn = new Set(ownTransfers.map((m) => m.inId));
+        const picked = txns.filter((t) => set.has(t.id) && !matchedIn.has(t.id));
+        if (picked.length) {
+          const updated = saveSenderRules(picked.map((t) => ({ narration: t.narration, category })));
+          setSavedRuleCount(Object.keys(updated).length);
+        }
+      }
+      setTxns((prev) => {
+        undoSnapshot.current = prev;
+        return prev.map((t) => (set.has(t.id) ? { ...t, category, source: "user" } : t));
+      });
+    },
+    [accounts, ownTransfers, txns],
+  );
+
+  const forgetSenderRules = useCallback(() => {
+    clearSenderRules();
+    setSavedRuleCount(0);
+    setRememberedApplied(0);
   }, []);
 
   const undo = useCallback(() => {
@@ -304,6 +348,24 @@ export default function WetinApp() {
       setDetails((d) => applyFound(d, found, (k) => !off.includes(k)));
     },
     [found, foundOff],
+  );
+
+  const changeDetails = useCallback(
+    (next: Details) => {
+      if (next.projectToFullYear !== details.projectToFullYear) {
+        const nextFound = detectReliefs(nonOwnOutflows, period, next.projectToFullYear);
+        let synced = syncFoundOnProjection(next, found, nextFound, foundOff);
+        if (synced.payeAnswer === "yes" && synced.payeEstimated !== false) {
+          const months = period?.months ?? 12;
+          const factor = synced.projectToFullYear && months < 12 ? 12 / months : 1;
+          synced = { ...synced, payeAnnual: estimatePaye(salary.total * factor) };
+        }
+        setDetails(synced);
+        return;
+      }
+      setDetails(next);
+    },
+    [details.projectToFullYear, found, foundOff, nonOwnOutflows, period, salary.total],
   );
 
   const startOver = useCallback(() => {
@@ -346,7 +408,7 @@ export default function WetinApp() {
           onPasteText={setPasteText}
           accounts={accounts.map((a) => a.label)}
           onBack={back}
-          onLoaded={(loads) => loadStatements(loads, addMode)}
+          onLoaded={(loads, preset) => loadStatements(loads, addMode, preset)}
         />
       )}
       {view === "sort" && analysis && (
@@ -368,12 +430,15 @@ export default function WetinApp() {
           source={source}
           accounts={accounts.map((a) => a.label)}
           ownTransfers={ownTransfers.length}
+          rememberedApplied={rememberedApplied}
+          savedRuleCount={savedRuleCount}
           period={period}
           warnings={warnings}
           ai={ai}
           onBack={back}
           onRelabel={relabel}
           onUndo={undo}
+          onForgetRules={forgetSenderRules}
           onAddAccount={() => {
             setAddMode("another");
             go("add");
@@ -390,7 +455,7 @@ export default function WetinApp() {
           salary={salary}
           crypto={crypto}
           onToggleFound={toggleFound}
-          onChange={setDetails}
+          onChange={changeDetails}
           onBack={back}
           onNext={() => go("receipt")}
         />

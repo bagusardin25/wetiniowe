@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as legacyPdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { accountLabel, applyOwnTransfers, matchOwnTransfers, sameStatement, tagAccount } from "./accounts";
+import { accountLabel, applyOwnTransfers, dropOverlap, matchOwnTransfers, sameStatement, tagAccount } from "./accounts";
 import { classifyAll } from "./classify";
 import { parseStatementCSV } from "./parse";
 import { parseStatementPdf } from "./pdf";
@@ -58,6 +58,13 @@ describe("matchOwnTransfers", () => {
   it("recognises the same statement added twice", () => {
     expect(sameStatement(gtb, { txns: gtb.txns.map((x) => ({ ...x })) })).toBe(true);
     expect(sameStatement(gtb, kuda)).toBe(false);
+  });
+
+  it("never lets a debit on account A cancel a credit with the same narration on account B in dropOverlap", () => {
+    const a = tagAccount({ txns: [], outflows: [t("d1", "2026-03-10", "OWN ACCT TRANSFER", 200_000)] }, 0, "GTBank");
+    const res = dropOverlap([a], { txns: [t("c1", "2026-03-10", "OWN ACCT TRANSFER", 200_000)], outflows: [] });
+    expect(res.dropped).toBe(0);
+    expect(res.txns).toHaveLength(1);
   });
 });
 

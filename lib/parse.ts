@@ -104,7 +104,7 @@ function findColumns(header: string[]): Cols | null {
   if (date < 0) date = idx(/date/);
   // Prefer real description columns; "Reference" usually holds a code, so it is the last resort.
   const narration =
-    [/narration|description|details|remarks|particulars|memo/, /to\s*\/?\s*from|sender|payer|payee|beneficiary|counterparty/, /reference/]
+    [/narration|description|details?|remarks?|particulars|memo/, /to\s*\/?\s*from|sender|payer|payee|beneficiary|counterparty/, /reference/]
       .map((re) => idx(re))
       .find((i) => i >= 0) ?? -1;
   // Separate sender/counterparty column (e.g. Kuda "To / From" alongside "Description").
@@ -115,15 +115,16 @@ function findColumns(header: string[]): Cols | null {
   const debit = idx(/debit|withdraw|money\s*out|outflow|\bdr\b/, /dr\/cr|cr\/dr|debit\/credit/);
   let amount = idx(/^(?:trans(?:action)?|txn)?\s*(?:amount|amt)(?:\s*\((?:ngn|₦|naira|usd|us\$|\$|gbp|£|eur|€)\))?$/);
   let type = idx(/^(type|dr\/cr|cr\/dr|direction|debit\/credit|transaction type|posting type)$/);
-  // Wallet apps (e.g. OPay) print one signed column, "Debit/Credit (₦)": +5,000.00 in, -2,000.00 out.
+  // Wallet apps (e.g. OPay) print one signed column, "Debit/Credit (₦)" or "(USD)": +5,000.00 in, -2,000.00 out.
   // With no separate Credit or Amount column, that column holds the amounts, not a type label.
-  const signedCol = idx(/^(debit\s*\/\s*credit|credit\s*\/\s*debit|dr\s*\/\s*cr|cr\s*\/\s*dr)(?:\s*\((?:ngn|₦|n|naira)\))?$/);
+  const signedCol = idx(/^(debit\s*\/\s*credit|credit\s*\/\s*debit|dr\s*\/\s*cr|cr\s*\/\s*dr)(?:\s*\((?:ngn|₦|n|naira|usd|us\$|\$|gbp|£|eur|€)\))?$/);
   if (credit < 0 && amount < 0 && signedCol >= 0) {
     amount = signedCol;
     if (type === signedCol) type = -1;
   }
-  if (date < 0 || narration < 0) return null;
-  if (credit < 0 && amount < 0) return null;
+  const moneyCol = credit >= 0 ? credit : amount;
+  if (date < 0 || narration < 0 || moneyCol < 0) return null;
+  if (date === narration || date === moneyCol || narration === moneyCol) return null;
   return { date, narration, counterparty, credit, debit, amount, type };
 }
 
@@ -137,18 +138,54 @@ function combineNarration(narration: string, counterparty: string): string {
   return `${c} — ${n}`;
 }
 
+function periodFromDates(from: string, to: string): StatementPeriod {
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  // Calendar months touched, inclusive (Jan 4 – Dec 12 = 12). Very short
+  // statements fall back to days so one week is not counted as a month.
+  const span = (+b.slice(0, 4) * 12 + +b.slice(5, 7)) - (+a.slice(0, 4) * 12 + +a.slice(5, 7)) + 1;
+  const byDays = Math.round((daysBetween(a, b) + 1) / 30.44);
+  const months = Math.min(12, Math.max(1, byDays < 2 ? Math.max(1, byDays) : span));
+  return { from: a, to: b, months };
+}
+
 /** The dates a list of lines covers, in calendar months (at least 1, at most 12). */
 export function periodOf(txns: Txn[]): StatementPeriod | null {
   const dates = txns.map((t) => t.date).filter(Boolean).sort();
   if (!dates.length) return null;
-  const from = dates[0];
-  const to = dates[dates.length - 1];
-  // Calendar months touched, inclusive (Jan 4 – Dec 12 = 12). Very short
-  // statements fall back to days so one week is not counted as a month.
-  const span = (+to.slice(0, 4) * 12 + +to.slice(5, 7)) - (+from.slice(0, 4) * 12 + +from.slice(5, 7)) + 1;
-  const byDays = Math.round((daysBetween(from, to) + 1) / 30.44);
-  const months = Math.min(12, Math.max(1, byDays < 2 ? Math.max(1, byDays) : span));
-  return { from, to, months };
+  return periodFromDates(dates[0], dates[dates.length - 1]);
+}
+
+const DATE_TOKEN =
+  /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4})\b/g;
+
+/** Read a declared date range ("Period: 01 Jan 2026 - 31 Dec 2026") from preamble lines. */
+export function parsePreamblePeriod(lines: string[]): StatementPeriod | null {
+  const yearStart = `${TAX_YEAR}-01-01`;
+  const yearEnd = `${TAX_YEAR}-12-31`;
+  for (const raw of lines) {
+    if (!/\b(period|statement|from|date|range|between)\b/i.test(raw)) continue;
+    const found = [...raw.matchAll(DATE_TOKEN)]
+      .map((m) => parseDate(m[0]))
+      .filter((d): d is string => !!d);
+    if (found.length < 2) continue;
+    let [from, to] = found[0] <= found[1] ? [found[0], found[1]] : [found[1], found[0]];
+    if (from <= yearEnd && to >= yearStart) {
+      if (from < yearStart) from = yearStart;
+      if (to > yearEnd) to = yearEnd;
+    }
+    return periodFromDates(from, to);
+  }
+  return null;
+}
+
+function mergePeriods(preamble: StatementPeriod | null, inferred: StatementPeriod | null): StatementPeriod | null {
+  if (!preamble) return inferred;
+  if (!inferred) return preamble;
+  const sameYear = preamble.from.slice(0, 4) === inferred.from.slice(0, 4) && preamble.to.slice(0, 4) === inferred.to.slice(0, 4);
+  if (!sameYear) return inferred;
+  const from = preamble.from < inferred.from ? preamble.from : inferred.from;
+  const to = preamble.to > inferred.to ? preamble.to : inferred.to;
+  return periodFromDates(from, to);
 }
 
 /** Keep the 2026 tax year when the statement spans other years. */
@@ -179,12 +216,15 @@ const FOREIGN: [RegExp, string][] = [
 
 /**
  * The statement's currency, from a "Currency: USD" line, an "Amount (USD)" header or
- * "$" in the amount cells. Only the part above the table and the header are read, so a
- * naira statement that mentions dollars in a narration stays naira. null = naira.
+ * "$" / "USD" in the amount cells. Only the part above the table and the header are read,
+ * so a naira statement that mentions dollars in a narration stays naira. null = naira.
  */
-export function detectCurrency(rows: string[][], headerAt: number, amountCols: number[]): string | null {
-  const above = rows.slice(0, Math.max(0, headerAt + 1)).map((r) => r.join(" "));
-  const declared = above.join(" \n ").match(/currenc(?:y|ies)\W{0,3}(?:code)?\W{0,3}([A-Z]{3})\b/i);
+export function detectCurrency(rows: string[][], headerAt: number, amountCols: number[], preambleLines: string[] = []): string | null {
+  const tableAbove = rows.slice(0, Math.max(0, headerAt + 1)).map((r) => r.join(" "));
+  const above = [...preambleLines, ...tableAbove];
+  const declared = above
+    .join(" \n ")
+    .match(/currenc(?:y|ies)\W{0,4}(?:code)?\W{0,4}(NGN|USD|GBP|EUR|CAD|AUD|CHF|ZAR|GHS|KES)\b/i);
   if (declared) return declared[1].toUpperCase() === "NGN" ? null : declared[1].toUpperCase();
   const header = rows[headerAt]?.join(" ") ?? "";
   if (/\b(NGN|NAIRA)\b|₦/i.test(header)) return null;
@@ -193,24 +233,57 @@ export function detectCurrency(rows: string[][], headerAt: number, amountCols: n
     .slice(headerAt + 1, headerAt + 15)
     .flatMap((r) => amountCols.filter((c) => c >= 0).map((c) => r[c] ?? ""))
     .join(" ");
-  if (/₦|NGN/i.test(cells)) return null;
-  if (/\$/.test(cells)) return "USD";
-  if (/£/.test(cells)) return "GBP";
-  if (/€/.test(cells)) return "EUR";
-  const preamble = above.slice(0, -1).join(" ");
+  if (/₦|\bNGN\b/i.test(cells)) return null;
+  if (/\$|\bUSD\b/i.test(cells)) return "USD";
+  if (/£|\bGBP\b/i.test(cells)) return "GBP";
+  if (/€|\bEUR\b/i.test(cells)) return "EUR";
+  const preamble = [...preambleLines, ...tableAbove.slice(0, -1)].join(" ");
   if (/\b(NGN|NAIRA)\b|₦/i.test(preamble)) return null;
-  for (const [re, code] of FOREIGN) if (/\b(account|balance|statement)\b/i.test(preamble) && re.test(preamble)) return code;
+  for (const [re, code] of FOREIGN) {
+    if (/\b(account|balance|statement|currency|domiciliary|wallet)\b/i.test(preamble) && re.test(preamble)) return code;
+  }
   return null;
 }
 
-/** Turn a foreign-currency statement into naira at the rate the user gives (₦ per unit). */
-export function convertToNaira(parsed: ParseResult, rate: number): ParseResult {
-  const conv = (t: Txn): Txn => ({ ...t, amount: Math.round(t.amount * rate * 100) / 100 });
-  return { ...parsed, txns: parsed.txns.map(conv), outflows: parsed.outflows.map(conv), currency: undefined };
+function currencyCode(token: string | undefined): string | null {
+  if (!token) return null;
+  const t = token.trim().toUpperCase();
+  if (t === "USD" || t === "US$" || t === "$") return "USD";
+  if (t === "GBP" || t === "£") return "GBP";
+  if (t === "EUR" || t === "€") return "EUR";
+  return null;
 }
 
-/** Shared table extractor used by CSV, .xlsx, and HTML-table .xls statements. */
-export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolean }): ParseResult {
+/**
+ * Turn foreign-currency lines into naira at the rate(s) the user gives (₦ per unit).
+ * Accepts one rate (for a single-currency statement) or a map per currency code (for mixed alerts).
+ */
+export function convertToNaira(parsed: ParseResult, rates: number | Record<string, number>): ParseResult {
+  const rateFor = (code: string | undefined): number | null => {
+    if (!code) return null;
+    if (typeof rates === "number") return parsed.currency && code !== parsed.currency ? null : rates;
+    const r = rates[code];
+    return typeof r === "number" && Number.isFinite(r) && r > 0 ? r : null;
+  };
+  const conv = (t: Txn): Txn => {
+    const code = t.currency ?? (parsed.mixedCurrency ? undefined : parsed.currency);
+    const rate = rateFor(code);
+    const next: Txn = { ...t };
+    delete next.currency;
+    return rate ? { ...next, amount: Math.round(t.amount * rate * 100) / 100 } : next;
+  };
+  return {
+    ...parsed,
+    txns: parsed.txns.map(conv),
+    outflows: parsed.outflows.map(conv),
+    currency: undefined,
+    currencies: undefined,
+    mixedCurrency: undefined,
+  };
+}
+
+/** Shared table extractor used by CSV, .xlsx, PDF, and HTML-table .xls statements. */
+export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolean; preamble?: string[] }): ParseResult {
   const fromExcel = opts?.fromExcel ?? false;
   const warnings: string[] = [];
   let headerAt = -1;
@@ -268,18 +341,19 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
     }
     txns.push({ id: `c${i + 1}`, date, narration, amount });
   });
-  const currency = detectCurrency(rows, headerAt, [c.credit, c.debit, c.amount]);
+  const currency = detectCurrency(rows, headerAt, [c.credit, c.debit, c.amount], opts?.preamble);
   if (!txns.length) warnings.push("We found the columns but no money coming in.");
   txns = focusTaxYear(txns, warnings);
   const kept = outflowsInYear(outflows);
+  const preambleLines = [...(opts?.preamble ?? []), ...rows.slice(0, headerAt).map((r) => r.join(" "))];
+  const period = mergePeriods(parsePreamblePeriod(preambleLines), periodOf([...txns, ...kept]));
   return {
     txns,
     outflows: kept,
-    // With no money in, the money out still says which months the statement covers.
-    period: periodOf(txns.length ? txns : kept),
+    period,
     skippedDebits,
     warnings,
-    ...(currency ? { currency } : {}),
+    ...(currency ? { currency, currencies: [currency] } : {}),
   };
 }
 
@@ -292,10 +366,23 @@ export async function parseStatementSpreadsheet(buffer: ArrayBuffer): Promise<Pa
   return parseStatementRows(rows, { fromExcel });
 }
 
-const CREDIT_RE = /\b(credit(?:ed)?|cr\b|received|money\s*in|inflow|deposit(?:ed)?)/i;
-const DEBIT_RE = /\b(debit(?:ed)?|dr\b|sent|withdrawal|money\s*out|outflow|purchase|airtime)/i;
+// Wallet push notifications say it plainly: "You just got ₦60,000 from …", "… has landed in your account".
+const CREDIT_RE = /\b(credit(?:ed)?|cr\b|received|money\s*in|inflow|deposit(?:ed)?|(?:just\s+)?got\s+(?=[₦$£€]|NGN|USD|GBP|EUR|N\s*\d|\d)|landed|sent\s+you|paid\s+you)/i;
+const DEBIT_RE = /\b(debit(?:ed)?|dr\b|sent(?!\s+you)|withdrawal|money\s*out|outflow|purchase|airtime)/i;
 
-const HAS_AMOUNT = /(?:amt|amount)\s*:?\s*(?:NGN|₦|N)?\s*[\d,]+|(?:NGN|₦|\bN(?=\s*\d))\s?[\d,]+|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b/i;
+// Labels that end an alert's description: "Desc: TRF FROM BOLA Avail Bal: …", "… CR Amt:350,000", "… DT:11/12/2026".
+const ALERT_LABEL = String.raw`(?:avail(?:able)?\.?\s*bal(?:ance)?|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|(?:cr|dr)\s*amt|amt|amount|date|dt|time|acct|acc|ac|a\/c|txn|ref|reference|session\s*id)`;
+const DESC_RE = new RegExp(String.raw`(?:\b(?:desc(?:ription)?|narration|narr|details|remarks?)\b\s*:?|\bdes\s*:)\s*(.+?)(?=\s+${ALERT_LABEL}\s*:|\s*$)`, "i");
+const PARTY_END = String.raw`(?=\s+(?:on|at|date|bal|balance|ref|has|have|is|was|into|in\s+your|just|landed|via)\b|\s+${ALERT_LABEL}\s*:|[.]|$)`;
+const FROM_RE = new RegExp(String.raw`\bfrom\s+(.+?)${PARTY_END}`, "i");
+const TO_RE = new RegExp(String.raw`\bto\s+(.+?)${PARTY_END}`, "i");
+const LABEL_VALUE_RE = new RegExp(String.raw`\b${ALERT_LABEL}\s*:\s*\S+(?:\s+(?:CR|DR|AM|PM)\b)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?)?`, "gi");
+
+/** "Avail Bal: NGN120,450.00" is part of the alert above it, never the start of a new one. */
+const BALANCE_LINE = /^(?:avail(?:able)?\.?\s*bal(?:ance)?|a\/?bal|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|new\s*bal(?:ance)?)\b/i;
+
+const HAS_AMOUNT =
+  /(?:amt|amount)\s*:?\s*(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N(?=\s*\d))?\s*[\d,]+|(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|\bN(?=\s*\d))\s?[\d,]+|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b/i;
 
 /**
  * Split pasted text into one block per alert. Alerts may be separated by blank lines,
@@ -309,7 +396,7 @@ export function splitAlerts(text: string): string[] {
     let current: string[] = [];
     let hasAmount = false;
     for (const line of lines) {
-      const amt = HAS_AMOUNT.test(line);
+      const amt = HAS_AMOUNT.test(line) && !BALANCE_LINE.test(line);
       if (amt && hasAmount) {
         blocks.push(current.join(" "));
         current = [];
@@ -336,27 +423,34 @@ export function parseAlerts(text: string): ParseResult {
     if (!b) return;
     const cr = b.search(CREDIT_RE);
     const dr = b.search(DEBIT_RE);
-    const plusInflow = /(?:^|\s)\+\s*(?:NGN|₦|N)?\s*\d/i.test(b);
+    const plusInflow = /(?:^|\s)\+\s*(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N)?\s*\d/i.test(b);
     const isCredit = (cr >= 0 || plusInflow) && (dr < 0 || (cr >= 0 && cr < dr) || (plusInflow && dr < 0));
-    const amtMatch =
-      b.match(/(?:amt|amount)\s*:?\s*(?:NGN|₦|N)?\s*([\d,]+(?:\.\d{1,2})?)/i) ??
-      b.match(/(?:NGN|₦|\bN(?=\s*\d))\s?([\d,]+(?:\.\d{1,2})?)/i) ??
-      b.match(/\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?)\b/);
-    const amount = amtMatch ? parseAmount(amtMatch[1]) : null;
-    const descMatch =
-      b.match(/(?:desc|narration|details|remark|description)\s*:?\s*(.+?)(?=\s+(?:date|bal|balance|avail|time|amt|acct)\b\s*:|$)/i) ??
-      b.match(isCredit ? /\bfrom\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i : /\bto\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i);
-    const narration = (descMatch ? descMatch[1] : b).replace(/\s+/g, " ").trim().slice(0, 120);
+    const amtByLabel = b.match(
+      /(?:amt|amount)\s*:?\s*(NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N(?=\s*\d))?\s*([\d,]+(?:\.\d{1,2})?)(?:\s*(NGN|USD|GBP|EUR)\b)?/i,
+    );
+    const amtByCur = !amtByLabel
+      ? b.match(/(NGN|USD|GBP|EUR|US\$|₦|\$|£|€|\bN(?=\s*\d))\s?([\d,]+(?:\.\d{1,2})?)/i)
+      : null;
+    const amtByNum = !amtByLabel && !amtByCur ? b.match(/\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?)(?:\s*(NGN|USD|GBP|EUR)\b)?/i) : null;
+    const rawAmount = amtByLabel?.[2] ?? amtByCur?.[2] ?? amtByNum?.[1] ?? null;
+    const lineCurrency = currencyCode(amtByLabel?.[1] ?? amtByLabel?.[3] ?? amtByCur?.[1] ?? amtByNum?.[2]);
+    const amount = rawAmount ? parseAmount(rawAmount) : null;
+    const descMatch = b.match(DESC_RE) ?? b.match(isCredit ? FROM_RE : TO_RE);
+    // No description label and no "from": drop the label:value pairs (Acct, Amt, Bal, Date…) and keep what is left.
+    const leftover = b.replace(LABEL_VALUE_RE, " ").replace(/\s+/g, " ").trim();
+    const narration = (descMatch ? descMatch[1] : leftover || "(no description)").replace(/\s+/g, " ").replace(/[\s.,;:|-]+$/, "").trim().slice(0, 120);
     const date = parseDate(b) ?? "";
     if (!isCredit || amount == null || amount <= 0) {
       if (amount != null) {
         skippedDebits++;
         if (dr >= 0) debitAlerts++;
-        if (dr >= 0 && amount > 0 && date) outflows.push({ id: `o${i + 1}`, date, narration, amount });
+        if (dr >= 0 && amount > 0 && date) {
+          outflows.push({ id: `o${i + 1}`, date, narration, amount, ...(lineCurrency ? { currency: lineCurrency } : {}) });
+        }
       }
       return;
     }
-    txns.push({ id: `a${i + 1}`, date, narration, amount });
+    txns.push({ id: `a${i + 1}`, date, narration, amount, ...(lineCurrency ? { currency: lineCurrency } : {}) });
   });
   // Say how many alerts were read, so a block we could not read never goes missing silently.
   const withAmount = blocks.filter((b) => HAS_AMOUNT.test(b)).length;
@@ -365,6 +459,16 @@ export function parseAlerts(text: string): ParseResult {
   if (!txns.length) warnings.push("We couldn't find any credit alerts in that text.");
   txns = focusTaxYear(txns, warnings);
   const kept = outflowsInYear(outflows);
-  const currency = /\b(USD|GBP|EUR)\b|\$|£|€/.test(text) && !/NGN|₦|\bN\d/.test(text) ? (text.match(/\b(USD|GBP|EUR)\b/)?.[1] ?? (/£/.test(text) ? "GBP" : /€/.test(text) ? "EUR" : "USD")) : null;
-  return { txns, outflows: kept, period: periodOf(txns.length ? txns : kept), skippedDebits, warnings, ...(currency ? { currency } : {}) };
+  const allLines = [...txns, ...kept];
+  const currencies = [...new Set(allLines.map((t) => t.currency).filter((c): c is string => !!c))];
+  const hasNaira = allLines.some((t) => !t.currency);
+  const mixedCurrency = currencies.length > 1 || (currencies.length === 1 && hasNaira);
+  return {
+    txns,
+    outflows: kept,
+    period: periodOf(allLines),
+    skippedDebits,
+    warnings,
+    ...(currencies.length ? { currency: currencies[0], currencies, ...(mixedCurrency ? { mixedCurrency: true } : {}) } : {}),
+  };
 }

@@ -102,8 +102,11 @@ const MONTH_WORDS = /\b(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?
 /** Group key: monthly rent "FOR MARCH", "FOR APRIL" is one payee, not twelve. */
 const groupKey = (narration: string) => similarKey(narration).replace(MONTH_WORDS, "").replace(/\s+/g, " ").trim();
 
-/** Group the outflows that look like reliefs. Repeat payments in a part-year statement are scaled to 12 months. */
-export function detectReliefs(outflows: Txn[], period: StatementPeriod | null): FoundGroup[] {
+/**
+ * Group the outflows that look like reliefs. Repeat payments in a part-year statement
+ * are scaled to 12 months only when `projectToFullYear` is on, matching the income estimate.
+ */
+export function detectReliefs(outflows: Txn[], period: StatementPeriod | null, projectToFullYear = true): FoundGroup[] {
   const groups = new Map<string, FoundGroup>();
   for (const t of outflows) {
     const sure = reliefFieldOf(t.narration);
@@ -120,7 +123,7 @@ export function detectReliefs(outflows: Txn[], period: StatementPeriod | null): 
   return [...groups.values()]
     .map((g) => {
       const repeats = new Set(g.lines.map((l) => l.date.slice(0, 7))).size > 1;
-      const projected = repeats && months < 12;
+      const projected = projectToFullYear && repeats && months < 12;
       return { ...g, total: Math.round(g.total), annual: Math.round(projected ? (g.total * 12) / months : g.total), projected };
     })
     .sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field) || b.annual - a.annual);
@@ -154,5 +157,21 @@ export function applyFound(details: Details, groups: FoundGroup[], on: (key: str
   const next = { ...details };
   const touched = new Set(groups.map((g) => g.field));
   for (const field of touched) next[field] = groups.filter((g) => g.field === field && on(g.key)).reduce((s, g) => s + g.annual, 0);
+  return next;
+}
+
+/**
+ * When "Project to a full year" switches on or off, update each auto-filled relief field
+ * to match the new projection without overwriting fields the user edited by hand.
+ */
+export function syncFoundOnProjection(details: Details, prevFound: FoundGroup[], nextFound: FoundGroup[], off: string[]): Details {
+  const on = (k: string) => !off.includes(k);
+  const prevAuto = applyFound(details, prevFound, on);
+  const nextAuto = applyFound(details, nextFound, on);
+  const next = { ...details };
+  const touched = new Set([...prevFound, ...nextFound].map((g) => g.field));
+  for (const field of touched) {
+    if (details[field] === prevAuto[field]) next[field] = nextAuto[field];
+  }
   return next;
 }

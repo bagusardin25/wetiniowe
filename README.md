@@ -21,9 +21,9 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 1. Open https://wetiniowe.vercel.app and tap a **sample statement** (no signup).
 2. Watch the sorting machine stamp each inflow Income / Not income / Ask me, then tap any line to change it, or switch to **By sender** to change a whole group.
 3. On **Rent & reliefs**, see rent and work costs already found in the money that went out. Untick anything that isn't right.
-4. Read the tax receipt: inflow vs income, 2026 tax, what to set aside each month until 31 March, when your tax-free ₦800k ran out, and what the "every transfer is taxed" myth would have cost.
+4. Read the tax receipt: inflow vs income, 2026 tax, **Old law (PITA) vs 2026 law (NTA 2025)** comparison, what to set aside each month until 31 March, when your tax-free ₦800k ran out, what the "every transfer is taxed" myth would have cost, and a printable **Self-Assessment Computation Sheet**.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
-6. To run it locally: `npm install && npm run verify` (lint, typecheck, 438 unit tests, production build).
+6. To run it locally: `npm install && npm run verify` (lint, typecheck, 723 unit tests, production build).
 
 ## Screenshots
 
@@ -59,33 +59,38 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 ## What it does
 
 **Reads your statement**
-- Reads PDF (including password-protected), Excel `.xlsx`, HTML `.xls`, CSV, and pasted SMS or app alerts, however they are separated.
-- A statement in USD, GBP or EUR is detected and converted at the official CBN rate you enter.
+- Reads PDF (including password-protected and USD/GBP/EUR statements), Excel `.xlsx`, HTML `.xls`, CSV, and pasted SMS or app alerts, however they are separated.
+- Statements or mixed-currency alerts in USD, GBP or EUR are detected per currency and converted at the official CBN rate you enter (leaving Naira lines untouched).
+- Statement periods are read from PDF/CSV headers (`Period: ...`) and combined credit/debit dates so full-year accounts with late inflows are not over-projected.
 - Several accounts at once: a credit that matches a debit from another of your accounts is stamped "your own money moved", so the same naira is never counted twice. Lines that overlapping statements share are also counted only once.
 
 **Sorts what came in**
 - Rules handle the obvious lines: platform payouts, salary, POS takings, family support, transfers between your own accounts, refunds, loans and ajo payouts.
 - Crypto sales go to *Ask me*, because only the gain is income.
 - Unclear lines get an AI suggestion, and every label can be changed with one tap.
+- Sender choices you mark on your own uploaded files or pasted alerts are remembered on your device so repeat uploads sort automatically (with one-tap *Forget saved rules*).
 
 **Finds reliefs and costs in your money out**
-- Rent (tenants only, 20% up to ₦500,000), pension, NHF, NHIS and life insurance.
+- Rent (tenants only, 20% up to ₦500,000), pension, NHF, NHIS and life insurance — synced automatically with the full-year projection toggle.
 - Business costs such as software, internet, coworking, and stock bought from suppliers.
 - Each one can be unticked.
 
 **Counts tax already paid**
 - PAYE your employer took (Yes / No / Not sure, with a payslip helper) and withholding tax on credit notes. Both are added back to income and taken off what you owe.
 
-**Applies the 2026 law**
-- Bands from 0% on the first ₦800,000 up to 25%.
+**Applies the 2026 law — and compares it to the old law**
+- Bands from 0% on the first ₦800,000 up to 25% (Nigeria Tax Act 2025, Fourth Schedule).
+- Side-by-side **Old law (PITA / Finance Act 2020 CRA) vs 2026 law (NTA 2025)** comparison on the receipt showing the exact naira saved (or added).
 - Salary-only income at or under the ₦70,000-a-month minimum wage is exempt.
-- All 36 states and the FCT.
+- All 36 states and the FCT, with official e-filing portal links for 12 State IRS offices (each one opened on 17 Dec 2026).
 
 **Lets you take the result away**
-- A shareable card, a WhatsApp message, a calendar reminder for 31 March 2027, a "tax pack" CSV with every line and its reason, and figures ready to copy into your State IRS form.
+- A formal A4 printable **Self-Assessment Computation Sheet** (Print / Save as PDF), built around what the Nigeria Tax Administration Act 2025 says a return must contain (s. 13(2)): income from every source, reliefs and the tax computation, and a statement of income and business costs for you to sign. It also states the late-filing penalty from the Act's text (s. 101: ₦100,000, then ₦50,000 a month).
+- **Hear it**: the receipt reads your result aloud, in English or Pidgin, with the phone's own voice.
+- A live-preview shareable card PNG (with optional amount hiding), a WhatsApp message, a calendar reminder for 31 March 2027, a "tax pack" CSV with every line and its reason, and figures ready to copy into your State IRS form.
 
 **Easy to use**
-- English or Nigerian Pidgin.
+- Full English and Nigerian Pidgin toggle across every screen, including `/privacy` and the computation sheet (486 tested UI strings).
 - Your sorting survives a refresh, and is kept on the device only if you ask.
 - Respects reduced-motion settings.
 
@@ -99,9 +104,11 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 
 | Part | Status |
 |---|---|
-| Tax engine, reliefs, PAYE/WHT credits, minimum-wage exemption | real: `lib/tax.ts`, `lib/estimate.ts`, `lib/paye.ts`, `lib/reliefs.ts`, tests in `lib/*.test.ts` |
-| Parsing (PDF, Excel, CSV, alerts, currency detection) | real: `lib/pdf.ts` + `lib/pdf-table.ts` (pdf.js in the browser), `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency `.xlsx`) |
-| Matching accounts, overlap de-duplication | real: `lib/accounts.ts` |
+| Tax engine (NTA 2025 + pre-2026 PITA comparison), reliefs, PAYE/WHT credits, minimum-wage exemption | real: `lib/tax.ts`, `lib/estimate.ts`, `lib/paye.ts`, `lib/reliefs.ts`, tests in `lib/*.test.ts` |
+| Parsing (PDF, Excel, CSV, alerts, multi-currency & period detection) | real: `lib/pdf.ts` + `lib/pdf-table.ts` (pdf.js in the browser), `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency `.xlsx`) |
+| Matching accounts, overlap de-duplication, remembered sender rules | real: `lib/accounts.ts`, `lib/rules-store.ts` |
+| Printable Self-Assessment Computation Sheet & State IRS portals | real: `components/ComputationSheet.tsx`, `lib/states.ts` (12 official State IRS portals, `lib/states.test.ts`) |
+| Bank layouts | real: 14 statement layouts (GTBank, Access, Zenith, First Bank, UBA, OPay, Kuda, Moniepoint, PalmPay, Fidelity, FCMB, Stanbic IBTC, Wema/ALAT, Sterling) and 12 SMS/push alert wordings, in `lib/bank-formats.test.ts`. Column names follow each bank's export; the rows are invented |
 | Redaction before the AI | real: `lib/redact.ts`, run in the browser and again on the server |
 | AI suggestions | **live**: `app/api/classify/route.ts` + `lib/classify-ai.ts`, Claude Haiku 5.5 on Vercel. Evidence: `evidence/classify-live-production-2026-12-16.json` |
 | Sample statements (Tolu, Chidi, Amaka) | **sample data**: fictional people, made up for the demo |
@@ -144,12 +151,13 @@ Their findings were fixed on 17 Dec (#12): dollar statements, pasted alerts with
 - **Foreign income.** Residents are taxed on worldwide income, converted at the official CBN rate for the period, with credit for foreign tax paid. You enter the rate; the app does not fetch it.
 - **Traders.** Supplier and stock payments count as business costs, but there is no separate cost-of-goods mode yet.
 - **PAYE estimate.** It grosses up the salary that landed, without the reliefs your employer may have applied. Use your payslips when you have them.
-- **Not handled yet:** rent paid for several years at once is not split per year; late-filing penalties are mentioned but not calculated.
-- **Files.** Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, not on every bank's real template.
-- **State revenue services.** Names are given exactly for Kwara, Lagos, FCT, Oyo, Ogun and Rivers. For other states the app says "the State revenue service" and gives no portal links, because none were verified.
+- **Not handled yet:** rent paid for several years at once is not split per year; the late-filing penalty is stated, not added to what you owe.
+- **Files.** Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, and CSV/alert layouts on the column names and wordings of 14 banks and wallets, not on real customer files.
+- **State revenue services.** Official agency names for 14 states, and e-filing portal links for the 12 whose sites opened on 17 Dec 2026 (Lagos, FCT, Kwara, Rivers, Oyo, Ogun, Kaduna, Enugu, Edo, Delta, Anambra, Akwa Ibom). Kano and Ondo keep their names without a link. For the other 23 states, the app says "the `<State>` State revenue service" rather than guess.
 
 ## Sources
 
+- Nigeria Tax Administration Act 2025 (Gazette text): s. 13 (who must file and what a return contains) and s. 101 (failure to file returns).
 - PwC Worldwide Tax Summaries, Nigeria (reviewed 29 May 2026): [Taxes on personal income](https://taxsummaries.pwc.com/nigeria/individual/taxes-on-personal-income), [Deductions](https://taxsummaries.pwc.com/nigeria/individual/deductions), [Tax administration](https://taxsummaries.pwc.com/nigeria/individual/tax-administration), [Sample calculation](https://taxsummaries.pwc.com/nigeria/individual/sample-personal-income-tax-calculation), [Overview](https://taxsummaries.pwc.com/nigeria/individual).
 - allAfrica, [50 tax reliefs and exemptions](https://allafrica.com/stories/202511040069.html), including the minimum-wage exemption.
 - Techpoint, [Remote tech workers and tax in Nigeria](https://techpoint.africa/guide/remote-tech-tax-nigeria/), on the official CBN rate for foreign earnings.
@@ -187,13 +195,11 @@ Built with help from Claude Code (Anthropic) and Google Antigravity. All code wa
 
 ## What's next
 
-- An "old law vs Nigeria Tax Act" line on the receipt.
-- Remembered sender rules ("Mama = not income").
-- A printable computation sheet for State IRS, with verified portal links for every state.
+- Official e-filing portal links for the remaining 25 states.
 - CBN rates fetched automatically for dollar statements.
 - A trader mode with turnover and cost of goods.
 - A monthly mode with set-aside reminders.
-- Yorùbá and Hausa.
+- Yorùbá, Hausa and Igbo translations.
 
 ## License
 

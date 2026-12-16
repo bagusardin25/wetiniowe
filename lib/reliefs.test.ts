@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DETAILS } from "./defaults";
-import { applyFound, defaultOff, detectReliefs, looksLikeRent, reliefFieldOf } from "./reliefs";
+import { applyFound, defaultOff, detectReliefs, looksLikeRent, reliefFieldOf, syncFoundOnProjection } from "./reliefs";
 import { PERSONAS } from "./samples";
 import type { Txn } from "./types";
 
@@ -65,6 +65,32 @@ describe("detectReliefs", () => {
     const pension = found.find((g) => g.field === "pensionAnnual")!;
     expect(pension).toMatchObject({ total: 60_000, annual: 240_000, projected: true });
     expect(found.find((g) => g.field === "annualRent")).toMatchObject({ annual: 900_000, projected: false });
+  });
+
+  it("does not project repeating reliefs when projectToFullYear is false, and syncs cleanly on toggle", () => {
+    const outflows = [
+      out("2026-01-05", "ARM PENSION CONTRIBUTION", 20_000, "p1"),
+      out("2026-02-05", "ARM PENSION CONTRIBUTION", 20_000, "p2"),
+      out("2026-01-10", "FIGMA.COM SUBSCRIPTION", 15_000, "f1"),
+      out("2026-02-10", "FIGMA.COM SUBSCRIPTION", 15_000, "f2"),
+      out("2026-02-01", "HOUSE RENT TO LANDLORD", 900_000, "r1"),
+    ];
+    const twoMonths = { from: "2026-01-05", to: "2026-02-10", months: 2 };
+    const unprojected = detectReliefs(outflows, twoMonths, false);
+    expect(unprojected.find((g) => g.field === "pensionAnnual")).toMatchObject({ total: 40_000, annual: 40_000, projected: false });
+    expect(unprojected.find((g) => g.field === "businessExpensesAnnual")).toMatchObject({ total: 30_000, annual: 30_000, projected: false });
+
+    // Start unprojected, edit businessExpenses by hand, then switch full-year projection on:
+    // pension scales to 12 months, rent stays one-off, and the user's manual work-cost figure is preserved.
+    const start = applyFound({ ...DEFAULT_DETAILS, projectToFullYear: false }, unprojected, () => true);
+    const edited = { ...start, businessExpensesAnnual: 500_000, projectToFullYear: true };
+    const projected = detectReliefs(outflows, twoMonths, true);
+    const syncedOn = syncFoundOnProjection(edited, unprojected, projected, []);
+    expect(syncedOn).toMatchObject({ pensionAnnual: 240_000, annualRent: 900_000, businessExpensesAnnual: 500_000 });
+
+    // Switching back off brings auto-filled pension back down to 2 months without touching manual fields.
+    const syncedOff = syncFoundOnProjection({ ...syncedOn, projectToFullYear: false }, projected, unprojected, []);
+    expect(syncedOff).toMatchObject({ pensionAnnual: 40_000, annualRent: 900_000, businessExpensesAnnual: 500_000 });
   });
 
   it("applyFound sums the groups that are on, per field, and leaves other fields alone", () => {

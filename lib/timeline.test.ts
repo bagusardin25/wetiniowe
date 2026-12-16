@@ -48,4 +48,16 @@ describe("buildTimeline", () => {
     const tl = buildTimeline(classifyAll([{ id: "1", date: "2026-02-01", narration: "PAYONEER PAYOUT", amount: 900_000 }]), 0);
     expect(tl.crossings[0]?.date).toBe("2026-02-01");
   });
+
+  it("adjusts for PAYE, WHT and crypto cost basis so the chart total matches Gross income", () => {
+    const txns = classifyAll([
+      { id: "s1", date: "2026-01-25", narration: "ACME SALARY JAN", amount: 1_000_000 },
+      { id: "s2", date: "2026-02-25", narration: "ACME SALARY FEB", amount: 1_000_000 },
+      { id: "c1", date: "2026-03-10", narration: "BINANCE P2P USDT SALE", amount: 2_000_000 },
+    ]).map((x) => (x.reason === "crypto_sale" ? { ...x, category: "income" as const } : x));
+    const tl = buildTimeline(txns, 0, { paye: 400_000, cryptoCost: 1_500_000 });
+    expect(tl.total).toBe(2_900_000);
+    expect(tl.points[0].total).toBe(1_200_000);
+    expect(tl.points[2].total).toBe(2_900_000);
+  });
 });

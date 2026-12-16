@@ -309,7 +309,7 @@ export async function readSpreadsheetRows(buffer: ArrayBuffer): Promise<{ rows: 
   if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
     throw new ExcelReadError(
       "pdf",
-      "PDF statements aren't supported yet. Download Excel (.xlsx) or CSV from your banking app, or paste your credit alerts instead.",
+      "This looks like a PDF file. Upload it directly as a PDF statement.",
     );
   }
 

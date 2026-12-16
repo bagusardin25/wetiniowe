@@ -22,7 +22,9 @@ const HEADER_DATE = /\bdate\b|\btxn\b/i;
 const HEADER_MONEY = /credit|deposit|money\s*in|amount|inflow|lodg|\bcr\b/i;
 const HEADER_TEXT = /narration|description|details|remarks|particulars|memo|transaction|payee|beneficiary|reference/i;
 const NUMERIC_COL = /debit|credit|amount|balance|withdraw|deposit|money\s*(in|out)|\bdr\b|\bcr\b|inflow|outflow|lodg/i;
-const MONEY_TOKEN = /^[(+-]?(?:NGN|₦|N)?\s?-?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\)?(?:\s?(?:CR|DR|Cr|Dr))?$/;
+const SUBHEADER_UNIT = /^\(?(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|NAIRA)\)?$/i;
+const MONEY_TOKEN =
+  /^[(+-]?(?:(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€)\s*[+-]?(?:\d{1,3}(?:,\d{3})*|\d+)(?:\.\d{1,2})?|(?:N\s*)?[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d{1,3})(?:\.\d{1,2})?|\d{4,}\.\d{2}))\)?(?:\s?(?:CR|DR|USD|GBP|EUR|NGN))?$/i;
 
 /** Group items into visual lines: same page, baselines within `tol` units. Top to bottom, left to right. */
 export function itemsToLines(items: PdfTextItem[], tol = 3): PdfLine[] {
@@ -82,13 +84,13 @@ function overlap(a0: number, a1: number, b0: number, b1: number) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
 
-/** Pick the column an item belongs to. Words never land in money columns. */
-function columnFor(it: PdfTextItem, cols: Column[]): number {
+/** Pick the column an item belongs to. Words never land in money columns (except sub-header units). */
+function columnFor(it: PdfTextItem, cols: Column[], allowTextInNumeric = false): number {
   const isMoney = MONEY_TOKEN.test(it.str.trim());
   let best = -1;
   let bestScore = -Infinity;
   cols.forEach((c, i) => {
-    if (c.numeric && !isMoney) return;
+    if (!allowTextInNumeric && c.numeric && !isMoney) return;
     const ov = overlap(it.x, it.x + Math.max(it.w, 1), c.left, c.right);
     const score = ov * 1000 - Math.abs(it.x + it.w / 2 - c.center);
     if (score > bestScore) {
@@ -109,14 +111,35 @@ const NOISE = /^(page\s*\d+(\s*of\s*\d+)?|opening balance|closing balance|balanc
 export function headerTableRows(lines: PdfLine[]): string[][] | null {
   const hIdx = lines.findIndex(isHeaderLine);
   if (hIdx < 0) return null;
-  const cols = columnsFrom(lines[hIdx]);
+  const headerLine = lines[hIdx];
+  const cols = columnsFrom(headerLine);
   const dateCol = cols.findIndex((c) => HEADER_DATE.test(c.name));
   const textCol = TEXT_COL_PREFS.map((re) => cols.findIndex((c) => !c.numeric && re.test(c.name))).find((i) => i >= 0) ?? -1;
-  const headerSig = lineText(lines[hIdx]).toLowerCase();
+  const headerSig = lineText(headerLine).toLowerCase();
   const rows: string[][] = [cols.map((c) => c.name)];
   let lastRow: { page: number; y: number } | null = null;
+  let startAt = hIdx + 1;
 
-  for (const l of lines.slice(hIdx + 1)) {
+  // Two-line column headers like "Debit/Credit\n(USD)": merge currency unit labels onto the header row.
+  const sub = lines[startAt];
+  if (sub && sub.page === headerLine.page && headerLine.y - sub.y <= 18 && sub.items.some((it) => SUBHEADER_UNIT.test(it.str.trim()))) {
+    const subHasDate = sub.items.some((it) => parseDate(it.str) !== null);
+    const subHasMoney = sub.items.some((it) => MONEY_TOKEN.test(it.str.trim()));
+    if (!subHasDate && !subHasMoney) {
+      for (const it of sub.items) {
+        const tok = it.str.trim();
+        if (!SUBHEADER_UNIT.test(tok)) continue;
+        const ci = columnFor(it, cols, true);
+        if (ci >= 0 && !rows[0][ci].includes(tok)) {
+          rows[0][ci] = `${rows[0][ci]} ${tok}`.trim();
+          cols[ci].name = rows[0][ci];
+        }
+      }
+      startAt++;
+    }
+  }
+
+  for (const l of lines.slice(startAt)) {
     const t = lineText(l);
     if (t.toLowerCase() === headerSig || isHeaderLine(l)) continue; // header repeated on later pages
     if (NOISE.test(t)) continue;
@@ -158,7 +181,7 @@ export function balanceDeltaRows(lines: PdfLine[]): string[][] {
     const tokens = l.items.map((i) => i.str.trim()).filter(Boolean);
     if (!tokens.length) continue;
     const date = parseDate(tokens.slice(0, 3).join(" "));
-    const money = tokens.map((t, i) => ({ t, i })).filter(({ t }) => MONEY_TOKEN.test(t) && /\d[.,]\d|\d{4,}/.test(t));
+    const money = tokens.map((t, i) => ({ t, i })).filter(({ t }) => MONEY_TOKEN.test(t) && /\d[.,]\d|\d{4,}|[$£€₦]|USD|GBP|EUR/i.test(t));
     if (!date || money.length < 2) {
       if (/balance/i.test(tokens.join(" ")) && money.length) prevBalance = parseAmount(money[money.length - 1].t);
       continue;
@@ -179,16 +202,31 @@ export function balanceDeltaRows(lines: PdfLine[]): string[][] {
       if (Math.abs(prevBalance + Math.abs(amount) - balance) < 0.01) isCredit = true;
       else if (Math.abs(prevBalance - Math.abs(amount) - balance) < 0.01) isCredit = false;
     }
+    if (isCredit === null) {
+      if (/^\+/.test(amountTok.trim())) isCredit = true;
+      else if (/^-|\(.*\)/.test(amountTok.trim())) isCredit = false;
+    }
     prevBalance = balance;
     rows.push([date, desc || "(no description)", isCredit ? String(Math.abs(amount)) : ""]);
   }
   return rows;
 }
 
-/** Best-effort table from a statement PDF's text. */
-export function pdfItemsToRows(items: PdfTextItem[]): { rows: string[][]; method: "header" | "balance" } {
+/** Best-effort table from a statement PDF's text, plus preamble lines above the table (currency, period). */
+export function pdfItemsToRows(items: PdfTextItem[]): { rows: string[][]; method: "header" | "balance"; preamble: string[] } {
   const lines = itemsToLines(items);
+  const hIdx = lines.findIndex(isHeaderLine);
   const header = headerTableRows(lines);
-  if (header && header.length > 1) return { rows: header, method: "header" };
-  return { rows: balanceDeltaRows(lines), method: "balance" };
+  if (header && header.length > 1) {
+    return { rows: header, method: "header", preamble: lines.slice(0, Math.min(hIdx, 25)).map(lineText) };
+  }
+  const firstDated = lines.findIndex((l) => {
+    const tokens = l.items.map((i) => i.str.trim()).filter(Boolean);
+    return (
+      parseDate(tokens.slice(0, 3).join(" ")) !== null &&
+      tokens.filter((t) => MONEY_TOKEN.test(t) && /\d[.,]\d|\d{4,}|[$£€₦]|USD|GBP|EUR/i.test(t)).length >= 2
+    );
+  });
+  const preambleEnd = firstDated >= 0 ? Math.min(firstDated, 25) : Math.min(lines.length, 25);
+  return { rows: balanceDeltaRows(lines), method: "balance", preamble: lines.slice(0, preambleEnd).map(lineText) };
 }

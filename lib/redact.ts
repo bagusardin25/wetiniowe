@@ -38,21 +38,8 @@ export function maskNames(narration: string): string {
   const dash = out.indexOf(" — ");
   if (dash > 0) out = maskWords(out.slice(0, dash)) + out.slice(dash);
 
-  // "NIP/GTB/KEMI ADEYEMI/API INTEGRATION": codes and banks first, then the sender.
-  if (out.includes("/")) {
-    const segs = out.split("/");
-    for (let k = 1; k < segs.length; k++) {
-      // Already masked (the server redacts what the browser redacted): that was the sender.
-      if (segs[k].includes("[NAME]")) break;
-      const words = segs[k].trim().split(/\s+/).filter(Boolean);
-      if (!words.length || words.every((w) => !isWord(w) || known(w) || FAMILY.has(bare(w)))) continue;
-      segs[k] = maskWords(segs[k]);
-      break;
-    }
-    out = segs.join("/");
-  }
-
-  // "TRF FROM IBRAHIM MUSA - UPKEEP", "TRF FROM GIFT OKORO": the words after FROM until a known word.
+  // "TRF FROM IBRAHIM MUSA - UPKEEP", "TRF FROM BOLA / GRAPHICS", "TRF FROM GIFT OKORO":
+  // run BEFORE the "/" split so a purpose after "/" ("/ GRAPHICS") is never mistaken for a sender.
   out = out.replace(/\b(FROM|TO|BY|FRM)(\s+)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, (m, kw: string, sp: string, run: string) => {
     const words = run.trim().split(/\s+/);
     let n = 0;
@@ -61,6 +48,19 @@ export function maskNames(narration: string): string {
     const rest = words.slice(n).join(" ");
     return `${kw}${sp}[NAME]${rest ? ` ${rest}` : ""}${/\s$/.test(run) ? " " : ""}`;
   });
+
+  // "NIP/GTB/KEMI ADEYEMI/API INTEGRATION": codes and banks first, then the sender.
+  // Skip if a sender was already masked above (via " — " or "FROM ..."), so "/ GRAPHICS" stays intact.
+  if (out.includes("/") && !out.includes("[NAME]")) {
+    const segs = out.split("/");
+    for (let k = 1; k < segs.length; k++) {
+      const words = segs[k].trim().split(/\s+/).filter(Boolean);
+      if (!words.length || words.every((w) => !isWord(w) || known(w) || FAMILY.has(bare(w)))) continue;
+      segs[k] = maskWords(segs[k]);
+      break;
+    }
+    out = segs.join("/");
+  }
 
   // A narration that is only a name: "OYINDA BAKES".
   const words = out.trim().split(/\s+/);

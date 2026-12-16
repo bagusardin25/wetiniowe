@@ -3,7 +3,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
-import { buildTimeline, paceTimeline } from "@/lib/timeline";
+import { buildTimeline, paceTimeline, type TimelineAdjustments } from "@/lib/timeline";
 import type { ClassifiedTxn } from "@/lib/types";
 import type { T } from "./i18n";
 import { Reveal } from "./Reveal";
@@ -26,11 +26,15 @@ function dayOfYear(iso: string): number {
  * (₦800k at 0% plus your reliefs) and each higher band. Uses the statement's own dates,
  * before any projection to 12 months.
  */
+// A paper-coloured outline behind chart labels keeps them readable where the income line crosses them.
+const HALO = { stroke: "var(--color-receipt)", strokeWidth: 3, strokeLinejoin: "round" as const, paintOrder: "stroke" };
+
 export default function BandTimeline({
   txns,
   reliefs,
   projectedFrom,
   yearTotal,
+  adjust,
   who,
   t,
 }: {
@@ -40,13 +44,18 @@ export default function BandTimeline({
   projectedFrom: number | null;
   /** The receipt's yearly income, used for the even pace when projecting. */
   yearTotal: number;
+  /** PAYE / WHT / crypto cost basis adjustments so unprojected charts match Gross income. */
+  adjust?: TimelineAdjustments;
   who: "you" | string;
   t: T;
 }) {
   // A projected receipt gets a projected chart, so the two never disagree.
   const tl = useMemo(
-    () => (projectedFrom ? paceTimeline(yearTotal, reliefs, Number((txns.find((x) => x.date)?.date ?? "2026").slice(0, 4))) : buildTimeline(txns, reliefs)),
-    [projectedFrom, yearTotal, reliefs, txns],
+    () =>
+      projectedFrom
+        ? paceTimeline(yearTotal, reliefs, Number((txns.find((x) => x.date)?.date ?? "2026").slice(0, 4)))
+        : buildTimeline(txns, reliefs, adjust),
+    [projectedFrom, yearTotal, reliefs, txns, adjust],
   );
   if (tl.points.length < 2) return null;
 
@@ -104,13 +113,13 @@ export default function BandTimeline({
         })}
       >
         <rect className="draw-fade" style={dl(100)} x={PAD.l} y={y(Math.min(first.at, max))} width={w} height={y(0) - y(Math.min(first.at, max))} fill="var(--color-naira-soft)" fillOpacity={0.7} />
-        <text x={W - PAD.r - 4} y={y(0) - 6} fontSize="9" textAnchor="end" fill="var(--color-naira-2)" fontWeight="700">
+        <text x={W - PAD.r - 4} y={y(0) - 6} fontSize="9" textAnchor="end" fill="var(--color-naira-2)" fontWeight="700" {...HALO}>
           {t("0% zone")}
         </text>
         {visible.map((th) => (
           <g key={th.rate}>
             <line className="draw-fade" style={dl(250)} x1={PAD.l} x2={W - PAD.r} y1={y(th.at)} y2={y(th.at)} stroke="var(--color-ink-3)" strokeDasharray="3 3" strokeWidth="1" />
-            <text className="draw-fade" style={dl(250)} x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)">
+            <text className="draw-fade" style={dl(250)} x={W - PAD.r - 2} y={y(th.at) - 3} fontSize="8.5" textAnchor="end" fill="var(--color-ink-2)" {...HALO}>
               {Math.round(th.rate * 100)}% {t("from")} {nairaShort(th.at)}
             </text>
           </g>
@@ -141,6 +150,7 @@ export default function BandTimeline({
                 fontSize="9"
                 fontWeight="700"
                 fill="var(--color-stamp)"
+                {...HALO}
               >
                 {shortDate(c.date)}
               </text>

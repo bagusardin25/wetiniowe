@@ -1,61 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import PrivacyView from "@/components/PrivacyView";
 
 export const metadata: Metadata = {
   title: "Privacy · WetinIOwe",
   description: "What WetinIOwe does with your bank statement: it stays in your browser.",
 };
 
-const POINTS: [string, string][] = [
-  [
-    "Your statement stays in your browser",
-    "PDF, Excel, CSV files and pasted alerts are read inside this browser tab. They are not uploaded to our server or stored by us. A PDF password is used only in the tab, to open the file.",
-  ],
-  [
-    "What the AI sees",
-    "Only the narrations the rules could not sort, with their amounts. Before they leave your device, account numbers, phone numbers, cards, emails, bank references and people's names are replaced (for example \"TRF FROM [NAME]\"). They pass through our server to Anthropic's Claude API, which suggests a label. Crypto sales are never sent.",
-  ],
-  [
-    "Nothing goes to tax offices or banks",
-    "WetinIOwe does not send anything to the NRS, FIRS, any State Internal Revenue Service or any bank. Filing your return is something you do yourself, with figures you have checked.",
-  ],
-  [
-    "No account, no tracking",
-    "There is no signup and no analytics or advertising tracking. Your sorting is kept in this tab so a refresh doesn't lose it, and on this device only if you tick \"Keep my sorting on this phone\". Start over deletes it. Your language choice is remembered on this device.",
-  ],
-  [
-    "Hosting",
-    "The site runs on Vercel, which keeps standard request logs. Your IP address is used briefly, in memory, to limit how often the AI can be asked.",
-  ],
-  [
-    "An estimate, not tax advice",
-    "Figures follow the Nigeria Tax Act 2025 as summarised by public sources. Check them, or ask a tax professional, before you file.",
-  ],
-];
-
 export default function PrivacyPage() {
-  return (
-    <main className="mx-auto w-full max-w-[40rem] px-4 py-10 sm:px-6">
-      <Link href="/" className="text-sm font-semibold text-ink-2 underline underline-offset-4 hover:text-ink">
-        ← WetinIOwe
-      </Link>
-      <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight">Privacy</h1>
-      <p className="mt-2 text-ink-2">Short and plain: what happens to your bank statement.</p>
-      <dl className="mt-8 space-y-6">
-        {POINTS.map(([title, body]) => (
-          <div key={title} className="rounded-2xl border-2 border-ink/10 bg-receipt p-5">
-            <dt className="font-display text-lg font-bold">{title}</dt>
-            <dd className="mt-1 text-ink-2">{body}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-8 text-sm text-ink-3">
-        The code is open source:{" "}
-        <a className="underline hover:text-ink" href="https://github.com/bagusardin25/wetiniowe" target="_blank" rel="noreferrer">
-          github.com/bagusardin25/wetiniowe
-        </a>
-        . Last updated 17 December 2026.
-      </p>
-    </main>
-  );
+  return <PrivacyView />;
 }

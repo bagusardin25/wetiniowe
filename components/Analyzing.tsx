@@ -15,6 +15,8 @@ export interface AnalysisSummary {
   income: number;
   notIncome: number;
   unsure: number;
+  /** Unclear lines actually sent to AI (excludes crypto sales, which never leave the browser). */
+  aiLines: number;
   reliefs: number;
   preview: { narration: string; amount: number; category: Category }[];
 }
@@ -48,8 +50,8 @@ export default function Analyzing({ summary, onDone, onBack }: { summary: Analys
     { key: "reliefs", label: t("Looking for rent, pension and work costs in money out"), result: t("{n} found", { n: summary.reliefs }) },
     {
       key: "ai",
-      label: summary.unsure
-        ? t("Sending {n} unclear lines to AI, numbers removed", { n: summary.unsure })
+      label: summary.aiLines
+        ? t("Sending {n} unclear lines to AI, names and account numbers removed", { n: summary.aiLines })
         : t("Nothing unclear left for AI"),
       result: null,
     },

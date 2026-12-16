@@ -44,6 +44,38 @@ describe("classifyByRules", () => {
     expect(r.category).toBe("unsure");
     expect(r.reason).toBe("gift_label_on_business");
   });
+
+  it("handles work support vs family support, POS transfers from family, and school fees accurately", () => {
+    expect(t("TRF FROM CHUKWU - IT SUPPORT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("MONTHLY TECH SUPPORT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("CUSTOMER SUPPORT RETAINER")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("POS TRANSFER FROM MUMMY UPKEEP")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("PAYMENT FOR SCHOOL FEES")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("PAYMENT FOR WEDDING SHOOT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("TRF FROM DADDY SCHOOL FEES SUPPORT")).toMatchObject({ category: "not_income", reason: "family_support" });
+  });
+
+  it.each([
+    "TRF FROM EMEKA NWOSU FOR WEBSITE BUILD",
+    "NIP CR/MOBILE/AMAKA EZE/PHOTO SHOOT DEPOSIT",
+    "NIP FRM TUNDE AKANDE-COPYWRITING",
+    "TRF FROM: NNEKA OBI|VIDEO EDIT",
+    "thumbnail designs x4",
+    "TRF FROM BISI - BRANDING BALANCE",
+    "VOICE OVER FOR RADIO JINGLE",
+    "SOCIAL MEDIA MGT NOV",
+    "TRF FROM KUNLE FOR UI/UX",
+  ])("reads the work in %s as income", (n) => {
+    expect(t(n)).toMatchObject({ category: "income", reason: "client_payment" });
+  });
+
+  it("reads a payment from a production or solutions company as income, but not a family member's", () => {
+    expect(t("INTERBANK CREDIT - FROM YEMI ALADE PRODUCTIONS")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("TRF FROM BRIGHT SOLUTIONS")).toMatchObject({ category: "income" });
+    expect(t("TRF FROM MUMMY FOR LESSONS")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("TRF FROM BOYFRIEND FOR HAIR")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("TRF FROM HUBBY - XMAS SHOPPING")).toMatchObject({ category: "not_income", reason: "family_support" });
+  });
 });
 
 describe("similarKey / groupBySender", () => {
@@ -72,5 +104,12 @@ describe("redactNarration", () => {
     expect(redactNarration("ACCT 01******89 +234-803-123-4567 NIP20260314009911 COMMUNICATIONS")).toBe(
       "ACCT [acct] [phone] [ref] COMMUNICATIONS",
     );
+  });
+
+  it("keeps work descriptions after '/' intact when the sender precedes the slash", () => {
+    expect(redactNarration("TRF FROM ADEKUNLE BOLA / GRAPHICS")).toBe("TRF FROM [NAME] / GRAPHICS");
+    expect(redactNarration("TRF FROM OLA / COPYWRITING")).toBe("TRF FROM [NAME] / COPYWRITING");
+    expect(redactNarration("TOBI BALOGUN — UI/UX design")).toBe("[NAME] — UI/UX design");
+    expect(redactNarration(redactNarration("TRF FROM ADEKUNLE BOLA / GRAPHICS"))).toBe("TRF FROM [NAME] / GRAPHICS");
   });
 });

@@ -4,10 +4,14 @@ interface Rule {
   reason: Reason;
   category: Category;
   test: RegExp;
+  not?: RegExp;
   explanation: string;
 }
 
-const BUSINESS = /\b(LTD|LIMITED|ENTERPRISES?|VENTURES|TECHNOLOGIES|TECH|AGENCY|GLOBAL|INC|PLC|STUDIOS?|MEDIA|CONCEPTS|SERVICES|NIG\b|NIGERIA LTD)\b/;
+const BUSINESS = /\b(LTD|LIMITED|ENTERPRISES?|VENTURES|TECHNOLOGIES|TECH|AGENCY|GLOBAL|INC|PLC|STUDIOS?|MEDIA|CONCEPTS|SERVICES|PRODUCTIONS?|SOLUTIONS|HOLDINGS|INTL|INTERNATIONAL|NIG\b|NIGERIA LTD)\b/;
+// Explicit personal/family cues that should not be hijacked by "POS TRANSFER FROM MUMMY" or "PAYMENT FOR SCHOOL FEES".
+const PERSONAL_FAMILY = /\b(UPKEEP|POCKET MONEY|FEEDING|SCHOOL FEES|FOR FOOD|TRANSPORT FARE|T-?FARE|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|AUNTY|UNCLE|FAMILY|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?)\b/;
+const WORK_SUPPORT = /\b(IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|DEV(?:ELOPMENT)?|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT\b/;
 
 // Order matters: the first match wins.
 const RULES: Rule[] = [
@@ -64,18 +68,23 @@ const RULES: Rule[] = [
     reason: "sales",
     category: "income",
     test: /\b(POS|SETTLEMENT|PAYSTACK|FLUTTERWAVE|MONIEPOINT POS|TERMINAL|MERCHANT|SALES?)\b/,
+    // "POS TRANSFER FROM MUMMY UPKEEP" or "POS AGENT DEPOSIT FROM DAD" is a personal transfer via a POS agent, not merchant sales.
+    not: PERSONAL_FAMILY,
     explanation: "Money from sales or POS takings is turnover. Tax is on profit, so add what you paid suppliers as business costs.",
   },
   {
     reason: "client_payment",
     category: "income",
-    test: /\b(INVOICE|INV\b|INV-|PAYMENT FOR|PYMT|PMT FOR|BEING PAYMENT|FEES? FOR|MILESTONE|RETAINER|PROJECT|DESIGN|DEV(ELOPMENT)?|CONSULT(ING|ANCY)?|COMMISSION|DEPOSIT FOR)\b/,
+    test: /\b(INVOICE|INV\b|INV-|PAYMENT FOR|PYMT|PMT FOR|BEING PAYMENT|FEES? FOR|MILESTONE|RETAINER|PROJECT|DESIGNS?|DEV(ELOPMENT)?|CONSULT(ING|ANCY)?|COMMISSION|DEPOSIT FOR|WEB ?SITE|BRANDING|THUMBNAILS?|FLYERS?|GRAPHICS?|PHOTO ?SHOOT|SHOOT|VIDEO ?(?:EDIT(?:ING)?|SHOOT|PRODUCTION)|EDITING|COPY ?WRITING|VOICE ?OVER|TRANSLATION|TRANSCRIPTION|UI ?\/? ?UX|ANIMATION|PITCH ?DECK|SOCIAL MEDIA|SERVICES? RENDERED|WORK DONE|TUTORING|LESSONS?|(?:IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT)\b/,
+    // "PAYMENT FOR SCHOOL FEES" or "FEES FOR HOSPITAL" from family is support, unless from a registered business.
+    not: PERSONAL_FAMILY,
     explanation: "Narration says this paid for work, so it counts as income.",
   },
   {
     reason: "family_support",
     category: "not_income",
-    test: /\b(UPKEEP|POCKET MONEY|FEEDING|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|BRO|SIS|AUNTY|UNCLE|BIRTHDAY|HBD|WEDDING|SCHOOL FEES|HOSPITAL|FAMILY|FOR FOOD|TRANSPORT FARE|T-?FARE|GIFT|SUPPORT)\b/,
+    test: /\b(UPKEEP|POCKET MONEY|FEEDING|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|BRO|SIS|AUNTY|UNCLE|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?|BIRTHDAY|HBD|WEDDING|SCHOOL FEES|HOSPITAL|FAMILY|FOR FOOD|TRANSPORT FARE|T-?FARE|GIFT|SUPPORT)\b/,
+    not: WORK_SUPPORT,
     explanation: "Family support or a personal gift is generally not income: tax is on what you earn, not on money moving.",
   },
 ];
@@ -135,7 +144,7 @@ export function classifyByRules(t: Txn): ClassifiedTxn {
   }
 
   for (const r of RULES) {
-    if (r.test.test(n)) {
+    if (r.test.test(n) && !(r.not && r.not.test(n))) {
       return { ...t, category: r.category, reason: r.reason, confidence: 0.9, source: "rule", explanation: r.explanation };
     }
   }

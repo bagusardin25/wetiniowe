@@ -45,7 +45,7 @@ function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: s
           {/* What comes off taxable income (rent at 20%), not the money paid out. */}
           <p className="mt-1.5 font-mono text-sm">
             <span className="marker font-bold">
-              <AnimatedNumber value={value.relief} from={0} format={naira} duration={900} delay={300} />
+              <AnimatedNumber value={value.relief} format={naira} duration={320} />
             </span>{" "}
             <span className="text-ink-3">{t("off your taxable income")}</span>
           </p>
@@ -476,7 +476,7 @@ export default function DetailsForm({
         </div>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-paper from-70% to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-paper from-70% to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-none lg:px-0 lg:pt-2 lg:pb-0">
         <Button className="w-full" onClick={onNext}>
           {t("Print my tax receipt")} <ArrowRight className="size-5" aria-hidden />
         </Button>
