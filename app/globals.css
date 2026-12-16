@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f1e7;
+  --color-paper-2: #ede4d3;
+  --color-receipt: #fffdf8;
+  --color-ink: #16130f;
+  --color-ink-2: #4a443b;
+  --color-ink-3: #655d51;
+  --color-line: #d8cdb9;
+  --color-naira: #0e6b3f;
+  --color-naira-2: #0a5130;
+  --color-naira-soft: #dcebdd;
+  --color-stamp: #b3261e;
+  --color-stamp-soft: #f6dcd8;
+  --color-amber: #8a4b00;
+  --color-amber-soft: #f8e7c4;
+  --color-marker: #f2c94c;
+
+  --animate-print: print 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-thunk: thunk 260ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  --animate-rise: rise 360ms ease-out both;
+
+  @keyframes print {
+    from {
+      transform: translateY(-18px);
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      transform: translateY(0);
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes thunk {
+    0% {
+      transform: scale(1.45) rotate(-10deg);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1) rotate(-4deg);
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(6px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+
+@theme inline {
+  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-geist), system-ui, sans-serif;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(22 19 15 / 0.06) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--color-paper);
+}
+
+button,
+[role="button"],
+a,
+label,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+/* Thermal receipt with torn zig-zag top and bottom edges. */
+.receipt {
+  --tooth: 16px;
+  --mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x;
+  -webkit-mask: var(--mask);
+  mask: var(--mask);
+  background: var(--color-receipt);
+}
+
+.receipt-shadow {
+  filter: drop-shadow(0 10px 18px rgb(22 19 15 / 0.14));
+}
+
+.dashed-rule {
+  border: 0;
+  border-top: 2px dashed var(--color-line);
+}
+
+/* Dotted leader between a receipt label and its amount. */
+.leader {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted var(--color-line);
+  transform: translateY(-0.3em);
+}
+
+.marker {
+  background: linear-gradient(transparent 38%, var(--color-marker) 38%, var(--color-marker) 88%, transparent 88%);
+  padding: 0 0.15em;
+}
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  padding: 0.15rem 0.45rem;
+  transform: rotate(-4deg);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  white-space: nowrap;
+}
+
+.barcode {
+  height: 34px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-ink) 0 2px,
+    transparent 2px 4px,
+    var(--color-ink) 4px 5px,
+    transparent 5px 8px,
+    var(--color-ink) 8px 11px,
+    transparent 11px 12px
+  );
+  opacity: 0.85;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-naira);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
