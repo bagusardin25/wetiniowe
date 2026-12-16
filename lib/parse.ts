@@ -113,7 +113,7 @@ function findColumns(header: string[]): Cols | null {
   );
   const credit = idx(/credit|deposit|money\s*in|lodg|inflow|\bcr\b/, /card|debit\/credit|dr\/cr|cr\/dr/);
   const debit = idx(/debit|withdraw|money\s*out|outflow|\bdr\b/, /dr\/cr|cr\/dr|debit\/credit/);
-  let amount = idx(/^(?:trans(?:action)?|txn)?\s*(?:amount|amt)(?:\s*\((?:ngn|₦|naira)\))?$/);
+  let amount = idx(/^(?:trans(?:action)?|txn)?\s*(?:amount|amt)(?:\s*\((?:ngn|₦|naira|usd|us\$|\$|gbp|£|eur|€)\))?$/);
   let type = idx(/^(type|dr\/cr|cr\/dr|direction|debit\/credit|transaction type|posting type)$/);
   // Wallet apps (e.g. OPay) print one signed column, "Debit/Credit (₦)": +5,000.00 in, -2,000.00 out.
   // With no separate Credit or Amount column, that column holds the amounts, not a type label.
@@ -169,6 +169,44 @@ function focusTaxYear(txns: Txn[], warnings: string[]): Txn[] {
 function outflowsInYear(outflows: Txn[]): Txn[] {
   const y = String(TAX_YEAR);
   return outflows.some((t) => t.date.startsWith(y)) ? outflows.filter((t) => !t.date || t.date.startsWith(y)) : outflows;
+}
+
+const FOREIGN: [RegExp, string][] = [
+  [/\b(USD|US\s?DOLLARS?|DOLLARS?)\b|US\$|\$/i, "USD"],
+  [/\b(GBP|POUNDS?\s?STERLING|POUNDS?)\b|£/i, "GBP"],
+  [/\b(EUR|EUROS?)\b|€/i, "EUR"],
+];
+
+/**
+ * The statement's currency, from a "Currency: USD" line, an "Amount (USD)" header or
+ * "$" in the amount cells. Only the part above the table and the header are read, so a
+ * naira statement that mentions dollars in a narration stays naira. null = naira.
+ */
+export function detectCurrency(rows: string[][], headerAt: number, amountCols: number[]): string | null {
+  const above = rows.slice(0, Math.max(0, headerAt + 1)).map((r) => r.join(" "));
+  const declared = above.join(" \n ").match(/currenc(?:y|ies)\W{0,3}(?:code)?\W{0,3}([A-Z]{3})\b/i);
+  if (declared) return declared[1].toUpperCase() === "NGN" ? null : declared[1].toUpperCase();
+  const header = rows[headerAt]?.join(" ") ?? "";
+  if (/\b(NGN|NAIRA)\b|₦/i.test(header)) return null;
+  for (const [re, code] of FOREIGN) if (re.test(header)) return code;
+  const cells = rows
+    .slice(headerAt + 1, headerAt + 15)
+    .flatMap((r) => amountCols.filter((c) => c >= 0).map((c) => r[c] ?? ""))
+    .join(" ");
+  if (/₦|NGN/i.test(cells)) return null;
+  if (/\$/.test(cells)) return "USD";
+  if (/£/.test(cells)) return "GBP";
+  if (/€/.test(cells)) return "EUR";
+  const preamble = above.slice(0, -1).join(" ");
+  if (/\b(NGN|NAIRA)\b|₦/i.test(preamble)) return null;
+  for (const [re, code] of FOREIGN) if (/\b(account|balance|statement)\b/i.test(preamble) && re.test(preamble)) return code;
+  return null;
+}
+
+/** Turn a foreign-currency statement into naira at the rate the user gives (₦ per unit). */
+export function convertToNaira(parsed: ParseResult, rate: number): ParseResult {
+  const conv = (t: Txn): Txn => ({ ...t, amount: Math.round(t.amount * rate * 100) / 100 });
+  return { ...parsed, txns: parsed.txns.map(conv), outflows: parsed.outflows.map(conv), currency: undefined };
 }
 
 /** Shared table extractor used by CSV, .xlsx, and HTML-table .xls statements. */
@@ -230,9 +268,19 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
     }
     txns.push({ id: `c${i + 1}`, date, narration, amount });
   });
+  const currency = detectCurrency(rows, headerAt, [c.credit, c.debit, c.amount]);
   if (!txns.length) warnings.push("We found the columns but no money coming in.");
   txns = focusTaxYear(txns, warnings);
-  return { txns, outflows: outflowsInYear(outflows), period: periodOf(txns), skippedDebits, warnings };
+  const kept = outflowsInYear(outflows);
+  return {
+    txns,
+    outflows: kept,
+    // With no money in, the money out still says which months the statement covers.
+    period: periodOf(txns.length ? txns : kept),
+    skippedDebits,
+    warnings,
+    ...(currency ? { currency } : {}),
+  };
 }
 
 export function parseStatementCSV(text: string): ParseResult {
@@ -247,12 +295,40 @@ export async function parseStatementSpreadsheet(buffer: ArrayBuffer): Promise<Pa
 const CREDIT_RE = /\b(credit(?:ed)?|cr\b|received|money\s*in|inflow|deposit(?:ed)?)/i;
 const DEBIT_RE = /\b(debit(?:ed)?|dr\b|sent|withdrawal|money\s*out|outflow|purchase|airtime)/i;
 
-/** Parse pasted SMS / push alerts. Each alert is a paragraph, or one per line. */
+const HAS_AMOUNT = /(?:amt|amount)\s*:?\s*(?:NGN|₦|N)?\s*[\d,]+|(?:NGN|₦|\bN(?=\s*\d))\s?[\d,]+|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b/i;
+
+/**
+ * Split pasted text into one block per alert. Alerts may be separated by blank lines,
+ * sit one per line, or mix both (a blank line here and there). A line without an
+ * amount belongs to the alert before it (an SMS that wraps onto a second line).
+ */
+export function splitAlerts(text: string): string[] {
+  const blocks: string[] = [];
+  for (const para of text.trim().split(/\n\s*\n/)) {
+    const lines = para.split(/\n/).map((l) => l.trim()).filter(Boolean);
+    let current: string[] = [];
+    let hasAmount = false;
+    for (const line of lines) {
+      const amt = HAS_AMOUNT.test(line);
+      if (amt && hasAmount) {
+        blocks.push(current.join(" "));
+        current = [];
+        hasAmount = false;
+      }
+      current.push(line);
+      hasAmount ||= amt;
+    }
+    if (current.length) blocks.push(current.join(" "));
+  }
+  return blocks;
+}
+
+/** Parse pasted SMS / push alerts, however they are separated. */
 export function parseAlerts(text: string): ParseResult {
-  const trimmed = text.trim();
-  const blocks = /\n\s*\n/.test(trimmed) ? trimmed.split(/\n\s*\n/) : trimmed.split(/\n/);
+  const blocks = splitAlerts(text);
   const warnings: string[] = [];
   let skippedDebits = 0;
+  let debitAlerts = 0;
   let txns: Txn[] = [];
   const outflows: Txn[] = [];
   blocks.forEach((block, i) => {
@@ -275,13 +351,20 @@ export function parseAlerts(text: string): ParseResult {
     if (!isCredit || amount == null || amount <= 0) {
       if (amount != null) {
         skippedDebits++;
+        if (dr >= 0) debitAlerts++;
         if (dr >= 0 && amount > 0 && date) outflows.push({ id: `o${i + 1}`, date, narration, amount });
       }
       return;
     }
     txns.push({ id: `a${i + 1}`, date, narration, amount });
   });
+  // Say how many alerts were read, so a block we could not read never goes missing silently.
+  const withAmount = blocks.filter((b) => HAS_AMOUNT.test(b)).length;
+  const read = txns.length + debitAlerts;
+  if (withAmount > read) warnings.push(`We read ${read} of ${withAmount} alerts. Check the others look like bank alerts.`);
   if (!txns.length) warnings.push("We couldn't find any credit alerts in that text.");
   txns = focusTaxYear(txns, warnings);
-  return { txns, outflows: outflowsInYear(outflows), period: periodOf(txns), skippedDebits, warnings };
+  const kept = outflowsInYear(outflows);
+  const currency = /\b(USD|GBP|EUR)\b|\$|£|€/.test(text) && !/NGN|₦|\bN\d/.test(text) ? (text.match(/\b(USD|GBP|EUR)\b/)?.[1] ?? (/£/.test(text) ? "GBP" : /€/.test(text) ? "EUR" : "USD")) : null;
+  return { txns, outflows: kept, period: periodOf(txns.length ? txns : kept), skippedDebits, warnings, ...(currency ? { currency } : {}) };
 }

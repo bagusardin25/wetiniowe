@@ -19,7 +19,7 @@ type Filter = "all" | Category;
 type Toast = { text: string; similarIds: string[]; category: Category; applied: boolean };
 
 const CATEGORY_WORD: Record<Category, string> = { income: "income", not_income: "not income", unsure: "unsure" };
-const TOAST_MS = 6000;
+const TOAST_MS = 9000;
 
 /**
  * Row order: lines that still need an answer first, then the ones the rules couldn't
@@ -182,11 +182,13 @@ export default function SortView({
     return [...list].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
   }, [txns, filter, rank]);
 
+  // The toast waits while a finger or pointer is on it, so Undo is never snatched away.
+  const [holdToast, setHoldToast] = useState(false);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || holdToast) return;
     const id = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(id);
-  }, [toast]);
+  }, [toast, holdToast]);
 
   function toggleRow(id: string) {
     if (kept.has(id)) {
@@ -236,6 +238,10 @@ export default function SortView({
       {toast && (
         <div
           key={toast.text}
+          onPointerEnter={() => setHoldToast(true)}
+          onPointerLeave={() => setHoldToast(false)}
+          onFocus={() => setHoldToast(true)}
+          onBlur={() => setHoldToast(false)}
           className="animate-rise pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-2 rounded-2xl bg-ink p-3 text-sm text-receipt shadow-[0_12px_32px_rgb(22_19_15/0.28)]"
         >
           <p className="min-w-[10rem] flex-1">{toast.text}</p>
@@ -429,7 +435,9 @@ export default function SortView({
                   return (
                     <li
                       key={x.id}
-                      className={`enter rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"} ${checking ? "ai-scan" : ""}`}
+                      className={`enter rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"} ${checking ? "ai-scan" : ""} ${
+                        idx > 20 ? "[contain-intrinsic-size:auto_84px] [content-visibility:auto]" : ""
+                      }`}
                       style={{ "--i": Math.min(idx, 14), "--step": "45ms", "--base": "80ms" } as CSSProperties}
                     >
                       <button

@@ -2,6 +2,7 @@
 // insurance, and costs of earning the income. The user confirms every one.
 
 import { similarKey } from "./classify";
+import { rentRelief } from "./tax";
 import type { Details, StatementPeriod, Txn } from "./types";
 
 export type ReliefField = "annualRent" | "pensionAnnual" | "nhfAnnual" | "nhisAnnual" | "lifeInsuranceAnnual" | "businessExpensesAnnual";
@@ -31,7 +32,12 @@ interface Pattern {
 const PATTERNS: Pattern[] = [
   {
     field: "businessExpensesAnnual",
-    test: /\b(OFFICE RENT|SHOP RENT|STUDIO RENT|CO-?WORKING|WORKSPACE|HUB DESK|DESK SPACE)\b/,
+    test: /\b(OFFICE RENT|SHOP RENT|STUDIO RENT|STALL RENT|CO-?WORKING|WORKSPACE|HUB DESK|DESK SPACE)\b/,
+  },
+  {
+    // Traders: stock bought to resell is a cost of the business, not personal spending.
+    field: "businessExpensesAnnual",
+    test: /\b(SUPPLIERS?|SUPPLIES|STOCK|RESTOCK|RESTOCKING|WHOLESALE|WHOLESALERS?|DISTRIBUTORS?|DEPOT|INVENTORY|RAW MATERIALS?|FABRICS?|PACKAGING)\b/,
   },
   {
     field: "annualRent",
@@ -57,7 +63,7 @@ const PATTERNS: Pattern[] = [
   },
   {
     field: "businessExpensesAnnual",
-    test: /\b(CANVA|ADOBE|FIGMA|NOTION|GITHUB|VERCEL|AWS|DIGITALOCEAN|NAMECHEAP|GODADDY|HOSTINGER|WHOGOHOST|GOOGLE ?(WORKSPACE|CLOUD)|GSUITE|MICROSOFT ?365|OFFICE ?365|ZOOM|SLACK|CHATGPT|OPENAI|ANTHROPIC|MIDJOURNEY|CAPCUT|FRAMER|WEBFLOW|LINKEDIN PREMIUM|UPWORK CONNECTS|STARLINK|SPECTRANET|IPNX|TIZETI|FIBERONE|SMILE (4G|DATA)|BROADBAND|INTERNET SUB(SCRIPTION)?|MOBILE DATA|DATA BUNDLE|DATA SUB(SCRIPTION)?|MTN DATA|AIRTEL DATA|GLO DATA|9MOBILE DATA|RING ?LIGHT|TRIPOD|MICROPHONE|LAPTOP)\b/,
+    test: /\b(CANVA|ADOBE|FIGMA|NOTION|GITHUB|VERCEL|AWS|DIGITALOCEAN|NAMECHEAP|GODADDY|HOSTINGER|WHOGOHOST|GOOGLE ?(WORKSPACE|CLOUD)|GSUITE|MICROSOFT ?365|OFFICE ?365|ZOOM|SLACK|CHATGPT|OPENAI|ANTHROPIC|MIDJOURNEY|CAPCUT|FRAMER|WEBFLOW|LINKEDIN PREMIUM|UPWORK CONNECTS|STARLINK|SPECTRANET|IPNX|TIZETI|FIBERONE|SMILE (4G|DATA)|BROADBAND|INTERNET SUB(SCRIPTION)?|MOBILE DATA|DATA BUNDLE|DATA SUB(SCRIPTION)?|MTN DATA|AIRTEL DATA|GLO DATA|9MOBILE DATA|RING ?LIGHT|TRIPOD|MICROPHONE)\b/,
   },
 ];
 
@@ -69,7 +75,7 @@ export const RELIEF_FIELD_LABEL: Record<ReliefField, string> = {
   nhfAnnual: "NHF",
   nhisAnnual: "Health insurance (NHIS)",
   lifeInsuranceAnnual: "Life insurance",
-  businessExpensesAnnual: "Work costs",
+  businessExpensesAnnual: "Business and work costs",
 };
 
 const norm = (narration: string) => ` ${narration.toUpperCase().replace(/[._/|-]+/g, " ")} `;
@@ -126,7 +132,21 @@ export function detectReliefs(outflows: Txn[], period: StatementPeriod | null): 
  */
 export function defaultOff(groups: FoundGroup[]): string[] {
   const sureRent = groups.some((g) => g.field === "annualRent" && !g.likely);
-  return sureRent ? groups.filter((g) => g.likely).map((g) => g.key) : [];
+  return groups.filter((g) => (sureRent && g.likely) || (g.field === "businessExpensesAnnual" && MIXED_USE.test(g.label.toUpperCase()))).map((g) => g.key);
+}
+
+// Phone data is mostly personal too: the user ticks it if it was for work.
+const MIXED_USE = /\b(MOBILE DATA|DATA BUNDLE|DATA SUB|MTN|AIRTEL|GLO|9MOBILE|AIRTIME)\b/;
+
+/**
+ * What the ticked groups take off taxable income: rent counts at 20% (up to ₦500k);
+ * the rest count in full. `paid` is the money that went out.
+ */
+export function foundValue(groups: FoundGroup[], on: (key: string) => boolean): { paid: number; relief: number } {
+  const used = groups.filter((g) => on(g.key));
+  const paid = used.reduce((s, g) => s + g.annual, 0);
+  const rent = used.filter((g) => g.field === "annualRent").reduce((s, g) => s + g.annual, 0);
+  return { paid, relief: paid - rent + rentRelief(rent) };
 }
 
 /** Set each relief field to the sum of the groups that are switched on. Fields with no group are left alone. */

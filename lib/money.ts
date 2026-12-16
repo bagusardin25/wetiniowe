@@ -1,20 +1,31 @@
 const fmt = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 0 });
 
-/** ₦1,234,567 */
+const kobo = new Intl.NumberFormat("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** ₦1,234,567 (kobo only below ₦1, so ₦0.01 never shows as ₦0) */
 export function naira(n: number): string {
   const sign = n < 0 ? "−" : "";
-  return `${sign}₦${fmt.format(Math.round(Math.abs(n)))}`;
+  const a = Math.abs(n);
+  if (a > 0 && a < 0.995) return `${sign}₦${kobo.format(a)}`;
+  return `${sign}₦${fmt.format(Math.round(a))}`;
 }
 
-/** ₦6.4m, ₦850k, ₦900 */
+/** Two decimals under 10, one under 100, none above; never rounds 9.95 down to 9.9. */
+function short(x: number): string {
+  const d = x < 10 ? 2 : x < 100 ? 1 : 0;
+  const f = 10 ** d;
+  const s = (Math.round(x * f) / f).toFixed(d);
+  return d ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
+}
+
+/** ₦6.4m, ₦9.95m, ₦850k, ₦9.5bn, ₦900 */
 export function nairaShort(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? "−" : "";
-  if (a >= 1_000_000) {
-    const m = a / 1_000_000;
-    return `${sign}₦${m >= 100 ? Math.round(m) : m.toFixed(1).replace(/\.0$/, "")}m`;
-  }
+  if (a >= 1_000_000_000) return `${sign}₦${short(a / 1_000_000_000)}bn`;
+  if (a >= 1_000_000) return `${sign}₦${short(a / 1_000_000)}m`;
   if (a >= 1_000) return `${sign}₦${Math.round(a / 1_000)}k`;
+  if (a > 0 && a < 1) return naira(n);
   return `${sign}₦${Math.round(a)}`;
 }
 
@@ -35,7 +46,7 @@ export function parseAmount(raw: string | undefined | null): number | null {
     negative = true;
     s = s.slice(1, -1);
   }
-  s = s.replace(/NGN|N(?=\s*\d)|₦|naira/gi, "").replace(/[,\s]/g, "");
+  s = s.replace(/NGN|USD|GBP|EUR|US\$|N(?=\s*\d)|₦|\$|£|€|naira/gi, "").replace(/[,\s]/g, "");
   if (s.startsWith("+")) {
     s = s.slice(1);
   } else if (s.startsWith("-")) {

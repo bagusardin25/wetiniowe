@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { accountLabel, applyOwnTransfers, matchOwnTransfers, sameStatement, tagAccount, type Account, type OwnTransfer } from "@/lib/accounts";
+import { accountLabel, applyOwnTransfers, dropOverlap, matchOwnTransfers, sameStatement, tagAccount, type Account, type OwnTransfer } from "@/lib/accounts";
 import { suggestLabels } from "@/lib/api";
 import { classifyAll } from "@/lib/classify";
 import { DEFAULT_DETAILS } from "@/lib/defaults";
@@ -72,6 +72,8 @@ export default function WetinApp() {
   const [remember, setRemember] = useState(false);
   const [furthest, setFurthest] = useState<"sort" | "receipt">("sort");
   const [analysis, setAnalysis] = useState<AnalysisSummary | null>(null);
+  // Pasted alerts survive going back from the next screen.
+  const [pasteText, setPasteText] = useState("");
   const runId = useRef(0);
 
   const source = accounts[0]?.source ?? null;
@@ -93,6 +95,12 @@ export default function WetinApp() {
     const factor = details.projectToFullYear && months < 12 ? 12 / months : 1;
     return { count: lines.length, total, estimate: estimatePaye(total * factor) };
   }, [txns, period, details.projectToFullYear]);
+
+  // Crypto sales the user counted as income: the reliefs screen asks what they cost.
+  const crypto = useMemo(() => {
+    const lines = txns.filter((t) => t.reason === "crypto_sale" && t.category === "income");
+    return { count: lines.length, total: lines.reduce((s, t) => s + t.amount, 0) };
+  }, [txns]);
 
   // Browser back button moves between steps instead of leaving the app.
   useEffect(() => {
@@ -130,7 +138,8 @@ export default function WetinApp() {
   /** Ask the AI about lines the rules left unsure. Your own answers and later loads win. */
   const askAi = useCallback(async (lines: ClassifiedTxn[]) => {
     const id = ++runId.current;
-    const unclear = lines.filter((t) => t.category === "unsure" && t.source === "rule");
+    // Crypto sales stay with the user: only they know what the crypto cost.
+    const unclear = lines.filter((t) => t.category === "unsure" && t.source === "rule" && t.reason !== "crypto_sale");
     if (!unclear.length) {
       setAi("done");
       return;
@@ -163,10 +172,15 @@ export default function WetinApp() {
     (loads: Loaded[], mode: "first" | "another", preset?: Partial<Details>): string | null => {
       const base = mode === "first" ? [] : accounts;
       const next: LoadedAccount[] = [...base];
+      const notes: string[] = [];
       for (const { parsed, src } of loads) {
         if (next.some((a) => sameStatement(a, tagAccount(parsed, 0, "")))) continue;
+        // Two exports of one account with overlapping dates: count the shared lines once.
+        const fresh = dropOverlap(next, parsed);
+        if (fresh.dropped && !fresh.txns.length && !fresh.outflows.length) continue;
         const label = uniqueLabel(labelFor(src), next.map((a) => a.label));
-        next.push({ ...tagAccount(parsed, next.length, label), source: src });
+        if (fresh.dropped) notes.push(`${fresh.dropped} ${fresh.dropped === 1 ? "line was" : "lines were"} already in another statement (the dates overlap), so ${fresh.dropped === 1 ? "it is" : "they are"} counted once.`);
+        next.push({ ...tagAccount({ txns: fresh.txns, outflows: fresh.outflows }, next.length, label), source: src });
       }
       if (next.length === base.length) return "You already added this statement.";
 
@@ -205,12 +219,20 @@ export default function WetinApp() {
       setOwnTransfers(matches);
       setTxns(labelled);
       setPeriod(merged);
-      setWarnings(loads.flatMap((l) => l.parsed.warnings));
+      const noneIn = !labelled.length;
+      setWarnings([
+        ...loads.flatMap((l) => l.parsed.warnings).filter((w) => !(noneIn && /no money coming in|couldn't find any credit/i.test(w))),
+        ...notes,
+        ...(noneIn ? ["No money came in on this statement, so there is no income to tax from it. You may still need to file."] : []),
+      ]);
       if (mode === "first") {
         const off = defaultOff(foundNow);
         setFoundOff(off);
         setFurthest("sort");
-        setDetails(applyFound({ ...DEFAULT_DETAILS, ...preset }, foundNow, (k) => !off.includes(k)));
+        // Stretching one or two months to a year is a guess: leave it to the user.
+        setDetails(
+          applyFound({ ...DEFAULT_DETAILS, projectToFullYear: (merged?.months ?? 12) >= 3, ...preset }, foundNow, (k) => !off.includes(k)),
+        );
       } else {
         // New "looks like rent" groups start unticked when a payment that says rent exists.
         const seen = new Set(found.map((g) => g.key));
@@ -299,7 +321,7 @@ export default function WetinApp() {
   }, [go]);
 
   // Steps that need a statement fall back to home (e.g. after a refresh).
-  const view = txns.length || step === "add" ? step : "home";
+  const view = accounts.length || step === "add" ? step : "home";
 
   return (
     <main
@@ -320,6 +342,8 @@ export default function WetinApp() {
       {view === "add" && (
         <AddStatement
           mode={addMode}
+          pasteText={pasteText}
+          onPasteText={setPasteText}
           accounts={accounts.map((a) => a.label)}
           onBack={back}
           onLoaded={(loads) => loadStatements(loads, addMode)}
@@ -364,6 +388,7 @@ export default function WetinApp() {
           found={found}
           foundOff={foundOff}
           salary={salary}
+          crypto={crypto}
           onToggleFound={toggleFound}
           onChange={setDetails}
           onBack={back}
