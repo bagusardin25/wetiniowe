@@ -23,7 +23,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 3. On **Rent & reliefs**, see rent and work costs already found in the money that went out. Untick anything that isn't right.
 4. Read the tax receipt: inflow vs income, 2026 tax, **Old law (PITA) vs 2026 law (NTA 2025)** comparison, what to set aside each month until 31 March, when your tax-free ₦800k ran out, what the "every transfer is taxed" myth would have cost, and a printable **Self-Assessment Computation Sheet**.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
-6. To run it locally: `npm install && npm run verify` (lint, typecheck, 759 unit tests, production build).
+6. To run it locally: `npm install && npm run verify` (lint, typecheck, 798 unit tests, production build).
 
 ## Screenshots
 
@@ -93,6 +93,8 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 - Full English and Nigerian Pidgin toggle across every screen, including `/privacy`, upload errors and the AI's own explanations (505 tested UI strings). The computation sheet stays in formal English for the tax office.
 - On a phone the receipt starts with the answer (tax for 2026, file by 31 March, what to do); the timeline, what-if and old-vs-new law fold into "More about your year".
 - Every receipt says who sorted the lines: the rules, the AI or you.
+- **The working, under every receipt:** a waterfall from money in to taxable income, the 2026 bands drawn as blocks (width = income in the band, height = its rate, so each block's area is the tax), each band as "₦X × rate = tax", PAYE and WHT credits, and every deduction with the statement lines it came from and its section of the Act.
+- Rent paid one, two or three years upfront: relief is on one year's share.
 - Installable: "Add to Home screen" gives it its own icon (no service worker, so nobody is ever shown an old version).
 - Your sorting survives a refresh, and is kept on the device only if you ask.
 - Respects reduced-motion settings.
@@ -154,7 +156,7 @@ Their findings were fixed on 17 Dec (#12): dollar statements, pasted alerts with
 - **Foreign income.** Residents are taxed on worldwide income, converted at the official CBN rate for the period, with credit for foreign tax paid. You enter the rate; the app does not fetch it.
 - **Traders.** Supplier and stock payments count as business costs, but there is no separate cost-of-goods mode yet.
 - **PAYE estimate.** It grosses up the salary that landed, without the reliefs your employer may have applied. Use your payslips when you have them.
-- **Not handled yet:** rent paid for several years at once is not split per year; the late-filing penalty is stated, not added to what you owe.
+- **Not handled yet:** the late-filing penalty is stated, not added to what you owe. Rent paid for several years at once is split per year only when you say how many years it covers.
 - **Files.** Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, and CSV/alert layouts on the column names and wordings of 14 banks and wallets, not on real customer files.
 - **State revenue services.** Official agency names for 14 states, and e-filing portal links for the 12 whose sites opened on 17 Dec 2026 (Lagos, FCT, Kwara, Rivers, Oyo, Ogun, Kaduna, Enugu, Edo, Delta, Anambra, Akwa Ibom). Kano and Ondo keep their names without a link. For the other 23 states, the app says "the `<State>` State revenue service" rather than guess.
 
