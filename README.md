@@ -22,7 +22,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 ## How it works
 
 - Parsing and tax calculation run in your browser. Your statement is not uploaded or stored.
-- Rules label obvious inflows (platform payouts, salary, transfers between your own accounts, reversals, family support). Only unclear narrations, with account and phone numbers removed, go to an LLM for a suggestion (not yet).
+- Rules label obvious inflows (platform payouts, salary, transfers between your own accounts, reversals, family support). Only unclear narrations, with account and phone numbers removed (in the browser and again on the server), go to Claude Haiku 5.5 through `POST /api/classify` for a suggestion. Requests are capped at 40 lines and rate-limited per IP.
 - The tax engine applies the 2026 bands (0% on the first ₦800,000 up to 25%) and reliefs (rent relief = lower of ₦500,000 or 20% of rent, pension, NHF, NHIS, life insurance, business expenses).
 
 ## What's real vs sample
@@ -32,7 +32,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 | Tax engine and tests | real — `lib/tax.ts`, `lib/estimate.ts`, tests in `lib/*.test.ts` |
 | Excel, CSV and alert parsing | real — `lib/parse.ts` + `lib/xlsx.ts` (zero-dependency browser `.xlsx`, HTML `.xls`, CSV with preamble/BOM, GTBank Remarks, Kuda `To / From`, signed amounts, SMS/push alerts) |
 | Sample statements (3 personas) | **sample data**, made up for the demo |
-| AI suggestions for unclear narrations | not yet (mocked in the UI until wired) |
+| AI suggestions for unclear narrations | real route: `app/api/classify/route.ts` + `lib/classify-ai.ts` (Claude Haiku 5.5, structured output, tested validation and sanitising). The live site uses the labelled demo stand-in until `ANTHROPIC_API_KEY` and `NEXT_PUBLIC_USE_MOCK=false` are set. |
 
 ## Honest limits
 
@@ -49,7 +49,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 ## Run locally
 
 ```bash
-cp .env.example .env   # add your own LLM key (optional; sorting rules work without it)
+cp .env.example .env.local   # optional: ANTHROPIC_API_KEY + NEXT_PUBLIC_USE_MOCK=false for real AI suggestions
 npm install
 npm run dev            # http://localhost:3000
 npm run verify         # lint + typecheck + tests + build

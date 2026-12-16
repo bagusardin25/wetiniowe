@@ -44,9 +44,12 @@ function mockClassify(req: ClassifyRequest): ClassifyResponse {
   };
 }
 
+const CHUNK = 40; // matches MAX_ITEMS on the server
+
 /**
  * Ask for suggestions on the lines the rules could not decide.
- * Narrations are redacted before they leave the browser.
+ * Narrations are redacted before they leave the browser; the server redacts again.
+ * Set NEXT_PUBLIC_USE_MOCK=false (with ANTHROPIC_API_KEY on the server) to use Claude.
  */
 export async function suggestLabels(txns: ClassifiedTxn[]): Promise<ClassifyResponse> {
   const req: ClassifyRequest = {
@@ -59,11 +62,16 @@ export async function suggestLabels(txns: ClassifiedTxn[]): Promise<ClassifyResp
     return mockClassify(req);
   }
 
-  const res = await fetch("/api/classify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  if (!res.ok) throw new Error(`classify failed: ${res.status}`);
-  return (await res.json()) as ClassifyResponse;
+  const results: ClassifyResponse["results"] = [];
+  for (let i = 0; i < req.items.length; i += CHUNK) {
+    const res = await fetch("/api/classify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: req.items.slice(i, i + CHUNK) }),
+      signal: AbortSignal.timeout(25_000),
+    });
+    if (!res.ok) throw new Error(`classify failed: ${res.status}`);
+    results.push(...((await res.json()) as ClassifyResponse).results);
+  }
+  return { results };
 }
