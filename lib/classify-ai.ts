@@ -1,0 +1,114 @@
+// Pure, testable pieces of POST /api/classify. No SDK imports here.
+
+import { z } from "zod";
+import { redactNarration } from "./redact";
+import type { Category, ClassifyResponse, Reason } from "./types";
+
+export const AI_MODEL = "claude-haiku-5-5";
+export const MAX_ITEMS = 40;
+export const MAX_NARRATION = 160;
+
+export const CATEGORIES = ["income", "not_income", "unsure"] as const satisfies readonly Category[];
+export const REASONS = [
+  "platform_payout",
+  "salary",
+  "client_payment",
+  "creator_payout",
+  "family_support",
+  "self_transfer",
+  "refund_reversal",
+  "loan",
+  "ajo_payout",
+  "gift_label_on_business",
+  "unknown",
+] as const satisfies readonly Reason[];
+
+/** What the model must return. Ranges are enforced after parsing, not in the schema. */
+export const ModelOutput = z.object({
+  results: z.array(
+    z.object({
+      id: z.string(),
+      category: z.enum(CATEGORIES),
+      reason: z.enum(REASONS),
+      confidence: z.number(),
+      explanation: z.string(),
+    }),
+  ),
+});
+export type ModelOutput = z.infer<typeof ModelOutput>;
+
+export const SYSTEM_PROMPT = `You help Nigerian freelancers, remote workers and creators prepare their 2026 personal income tax under the Nigeria Tax Act 2025.
+
+You receive credit lines from a bank statement that simple rules could not label. Each has an id, a redacted narration (the bank's description, often abbreviated, e.g. "NIP/GTB/ADA OBI/LOGO WORK", "TRF/OLA/THANKS FOR THE FLYER") and an amount in naira.
+
+For each line decide whether the money is income for tax purposes:
+- "income": payment for work, goods or services: client and freelance payments, salary, gigs, sales, creator or brand payouts. A payment from a business stays income even when the narration says "gift".
+- "not_income": money that did not come from earning: support or gifts from family and friends (upkeep, birthday, festive gifts), someone repaying money the user lent them, loans received, refunds and reversals, ajo/esusu payouts, transfers between the user's own accounts.
+- "unsure": the narration gives no real clue, for example only a person's name. Do not guess from the amount alone.
+
+Pick the closest reason from the allowed list ("unknown" when unsure). Confidence is between 0 and 1. The explanation is one short, friendly sentence in plain English (a light Nigerian touch is fine), under 25 words, telling the user why. Never ask for or repeat account numbers. Return exactly one result per input id and nothing else.`;
+
+export type ClassifyItem = { id: string; narration: string; amount: number };
+
+/** Validate and normalise the request body. Returns an error string on bad input. */
+export function parseClassifyRequest(body: unknown): { items: ClassifyItem[] } | { error: string } {
+  if (!body || typeof body !== "object" || !Array.isArray((body as { items?: unknown }).items)) {
+    return { error: "Body must be { items: [...] }." };
+  }
+  const raw = (body as { items: unknown[] }).items;
+  if (raw.length === 0) return { items: [] };
+  if (raw.length > MAX_ITEMS) return { error: `Send at most ${MAX_ITEMS} lines per request.` };
+  const items: ClassifyItem[] = [];
+  const seen = new Set<string>();
+  for (const it of raw) {
+    if (!it || typeof it !== "object") return { error: "Each item must be an object." };
+    const { id, narration, amount } = it as Record<string, unknown>;
+    if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || seen.has(id)) return { error: "Each item needs a unique short id." };
+    if (typeof narration !== "string") return { error: "Each item needs a narration." };
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) return { error: "Each item needs a positive amount." };
+    seen.add(id);
+    // Redact again on the server: never trust the browser to have done it.
+    items.push({ id, narration: redactNarration(narration).slice(0, MAX_NARRATION), amount: Math.round(amount) });
+  }
+  return { items };
+}
+
+export function buildUserMessage(items: ClassifyItem[]): string {
+  return `Label these credit lines:\n${JSON.stringify(items)}`;
+}
+
+const UNSURE_FALLBACK = "We couldn't tell from the narration alone. Was this for work, or personal?";
+
+/**
+ * Keep only results for ids we sent, clamp confidence, trim explanations, and
+ * fill any id the model skipped with an "unsure" result.
+ */
+export function sanitizeResults(items: ClassifyItem[], output: ModelOutput | null): ClassifyResponse {
+  const byId = new Map((output?.results ?? []).map((r) => [r.id, r]));
+  return {
+    results: items.map(({ id }) => {
+      const r = byId.get(id);
+      if (!r) return { id, category: "unsure", reason: "unknown", confidence: 0.3, explanation: UNSURE_FALLBACK };
+      const category = r.category;
+      const reason = category === "unsure" ? "unknown" : r.reason;
+      const explanation = r.explanation.replace(/\s+/g, " ").trim().slice(0, 200) || UNSURE_FALLBACK;
+      const confidence = Math.min(1, Math.max(0, Number.isFinite(r.confidence) ? r.confidence : 0.5));
+      return { id, category, reason, confidence, explanation };
+    }),
+  };
+}
+
+/** Tiny fixed-window limiter per client key (per server instance; enough to stop casual abuse). */
+export function createRateLimiter(limit: number, windowMs: number) {
+  const hits = new Map<string, { count: number; reset: number }>();
+  return (key: string, now = Date.now()): boolean => {
+    const h = hits.get(key);
+    if (!h || now > h.reset) {
+      hits.set(key, { count: 1, reset: now + windowMs });
+      if (hits.size > 5000) hits.clear();
+      return true;
+    }
+    h.count++;
+    return h.count <= limit;
+  };
+}

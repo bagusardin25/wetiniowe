@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { createRateLimiter, MAX_ITEMS, parseClassifyRequest, sanitizeResults } from "./classify-ai";
+
+describe("parseClassifyRequest", () => {
+  it("accepts valid items and redacts narrations again on the server", () => {
+    const r = parseClassifyRequest({ items: [{ id: "t1", narration: "TRF TO 0123456789 LOGO WORK", amount: 85000.4 }] });
+    expect(r).toEqual({ items: [{ id: "t1", narration: "TRF TO [acct] LOGO WORK", amount: 85000 }] });
+  });
+
+  it.each([
+    [null, /items/],
+    [{ items: "x" }, /items/],
+    [{ items: [{ id: "a", narration: "x", amount: -1 }] }, /amount/],
+    [{ items: [{ id: "a", narration: 5, amount: 1 }] }, /narration/],
+    [{ items: [{ id: "a b!", narration: "x", amount: 1 }] }, /id/],
+    [{ items: [{ id: "a", narration: "x", amount: 1 }, { id: "a", narration: "y", amount: 2 }] }, /unique/],
+  ])("rejects %j", (body, msg) => {
+    const r = parseClassifyRequest(body);
+    expect("error" in r && r.error).toMatch(msg);
+  });
+
+  it("caps the number of lines per request", () => {
+    const items = Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({ id: `t${i}`, narration: "x", amount: 1 }));
+    expect(parseClassifyRequest({ items })).toHaveProperty("error");
+  });
+});
+
+describe("sanitizeResults", () => {
+  const items = [
+    { id: "a", narration: "NIP/GTB/FUNKE/MAKEUP SHOOT", amount: 65000 },
+    { id: "b", narration: "TRF FROM ADA OBI", amount: 50000 },
+  ];
+
+  it("keeps known ids, clamps confidence, trims text and fills skipped ids", () => {
+    const out = sanitizeResults(items, {
+      results: [
+        { id: "a", category: "income", reason: "client_payment", confidence: 3, explanation: "  Paid   for a shoot.  " },
+        { id: "zzz", category: "income", reason: "salary", confidence: 1, explanation: "not ours" },
+      ],
+    });
+    expect(out.results).toHaveLength(2);
+    expect(out.results[0]).toEqual({ id: "a", category: "income", reason: "client_payment", confidence: 1, explanation: "Paid for a shoot." });
+    expect(out.results[1]).toMatchObject({ id: "b", category: "unsure", reason: "unknown" });
+  });
+
+  it("forces reason 'unknown' when the model is unsure", () => {
+    const out = sanitizeResults(items.slice(1), {
+      results: [{ id: "b", category: "unsure", reason: "family_support", confidence: 0.4, explanation: "Only a name." }],
+    });
+    expect(out.results[0].reason).toBe("unknown");
+  });
+
+  it("returns all-unsure when the model output is missing (refusal, max_tokens)", () => {
+    expect(sanitizeResults(items, null).results.every((r) => r.category === "unsure")).toBe(true);
+  });
+});
+
+describe("createRateLimiter", () => {
+  it("allows up to the limit per window, then resets", () => {
+    const allow = createRateLimiter(2, 1000);
+    expect([allow("ip", 0), allow("ip", 10), allow("ip", 20)]).toEqual([true, true, false]);
+    expect(allow("other", 20)).toBe(true);
+    expect(allow("ip", 1500)).toBe(true);
+  });
+});
