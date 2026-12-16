@@ -46,6 +46,10 @@ For each line decide whether the money is income for tax purposes:
 - "not_income": money that did not come from earning: support or gifts from family and friends (upkeep, birthday, festive gifts), someone repaying money the user lent them, loans received, refunds and reversals, ajo/esusu payouts, transfers between the user's own accounts.
 - "unsure": the narration gives no real clue, for example only a person's name. Do not guess from the amount alone.
 
+Two things to watch:
+- Many Nigerian first names are also English words: Blessing, Favour, Gift, Peace, Precious, Mercy, Goodness, Godswill, Patience, Faith. When such a word sits where the sender's name goes ("NIP/KUDA/BLESSING", "TRF FROM GIFT OKORO"), it is a name, not a description.
+- A narration that names goods or quantities ("2 BAGS OF RICE", "3 CRATES OF EGGS", "1 CARTON INDOMIE", "5 YARDS LACE") is usually payment for goods the user sold: income. Only call money support when the narration says so (upkeep, assist, help, for food, for transport).
+
 Pick the closest reason from the allowed list ("unknown" when unsure). Confidence is between 0 and 1. The explanation is one short, friendly sentence in plain English (a light Nigerian touch is fine), under 25 words, telling the user why. Never ask for or repeat account numbers. Return exactly one result per input id and nothing else.`;
 
 export type ClassifyItem = { id: string; narration: string; amount: number };

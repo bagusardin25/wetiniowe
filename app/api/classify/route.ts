@@ -46,7 +46,7 @@ export async function POST(request: Request) {
       model: AI_MODEL,
       max_tokens: 4096,
       system: SYSTEM_PROMPT,
-      output_config: { effort: "low", format: zodOutputFormat(ModelOutput) },
+      output_config: { effort: "medium", format: zodOutputFormat(ModelOutput) },
       messages: [{ role: "user", content: buildUserMessage(parsed.items) }],
     });
 
