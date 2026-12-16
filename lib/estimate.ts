@@ -114,6 +114,7 @@ export function filingSummary(e: Estimate, details: Details, stateName: string, 
     ...(e.paye || e.wht ? [`Balance to pay: ${naira(e.toPay)}`] : []),
     ...(e.cryptoCost ? [`Cost of crypto sold (only the gain is income): ${naira(e.cryptoCost)}`] : []),
     `Annual rent declared: ${naira(details.annualRent)}`,
+    "File by 31 March 2027 even if you owe nothing (Nigeria Tax Administration Act 2025, s. 13). Late filing: ₦100,000, then ₦50,000 for each month after (s. 101).",
     "Estimate only, not tax advice. Check the figures before you file.",
   ].join("\n");
 }

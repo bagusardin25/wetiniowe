@@ -56,8 +56,12 @@ describe("deadlineICS", () => {
     expect(ics).toContain("DTEND;VALUE=DATE:20270401");
     expect(ics).toContain("DTSTAMP:20261216T100000Z");
     expect(ics.match(/BEGIN:VALARM/g)).toHaveLength(2);
-    expect(ics).toContain("NGN 237\\,000");
     expect(ics.split("\r\n").every((l) => !l.includes("\n"))).toBe(true);
+    // Long lines are folded at 75 octets and read back whole once unfolded.
+    expect(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    const unfolded = ics.replace(/\r\n /g, "");
+    expect(unfolded).toContain("NGN 237\\,000");
+    expect(unfolded).toContain("Late filing costs NGN 100\\,000\\, then NGN 50\\,000 a month (s. 101).");
   });
 });
 

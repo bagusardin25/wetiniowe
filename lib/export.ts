@@ -70,7 +70,7 @@ export function deadlineICS(opts: { irs: string; taxDue: number; setAside: numbe
   const stamp = (opts.now ?? new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const money = (n: number) => `NGN ${Math.round(n).toLocaleString("en-NG")}`;
   const desc = [
-    `File your ${TAX_YEAR} self-assessment return with ${opts.irs}, even if you owe nothing.`,
+    `File your ${TAX_YEAR} self-assessment return with ${opts.irs}, even if you owe nothing (NTAA 2025, s. 13). Late filing costs NGN 100,000, then NGN 50,000 a month (s. 101).`,
     opts.taxDue > 0 ? `WetinIOwe estimate: ${money(opts.taxDue)} (set aside ${money(opts.setAside)} a month).` : "WetinIOwe estimate: nothing to pay.",
     "Estimate only, not tax advice. https://wetiniowe.vercel.app",
   ].join("\n");
@@ -92,7 +92,28 @@ export function deadlineICS(opts: { irs: string; taxDue: number; setAside: numbe
     "END:VEVENT",
     "END:VCALENDAR",
     "",
-  ].join("\r\n");
+  ]
+    .map(foldICS)
+    .join("\r\n");
+}
+
+/** RFC 5545 §3.1: lines longer than 75 octets continue on the next line after a space. */
+function foldICS(line: string): string {
+  const parts: string[] = [];
+  let current = "";
+  let bytes = 0;
+  for (const ch of line) {
+    const size = new TextEncoder().encode(ch).length;
+    if (bytes + size > (parts.length ? 74 : 75)) {
+      parts.push(current);
+      current = "";
+      bytes = 0;
+    }
+    current += ch;
+    bytes += size;
+  }
+  parts.push(current);
+  return parts.join("\r\n ");
 }
 
 /** wa.me link with a message that never includes naira amounts when the user hid them. */
