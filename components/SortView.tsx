@@ -9,6 +9,7 @@ import { naira, nairaShort } from "@/lib/money";
 import { personaCSV } from "@/lib/samples";
 import type { Category, ClassifiedTxn, StatementPeriod } from "@/lib/types";
 import type { AiStatus, Source } from "./WetinApp";
+import { AnimatedNumber } from "./motion";
 import { Button, SampleTag, Stamp, TopBar } from "./ui";
 
 type Filter = "all" | Category;
@@ -33,13 +34,15 @@ function Summary({ t, live }: { t: Totals; live?: boolean }) {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-sm text-ink-2">Came in</p>
-          <p className="font-mono text-xl font-bold">{nairaShort(t.inflow)}</p>
+          <p className="font-mono text-xl font-bold tabular-nums">{nairaShort(t.inflow)}</p>
         </div>
         <ArrowRight className="mb-1.5 size-5 text-ink-3" aria-hidden />
         <div className="text-right">
           <p className="text-sm text-ink-2">Counts as income</p>
           <p className="font-mono text-2xl font-bold text-naira">
-            <span className="marker">{nairaShort(t.income + t.unsure)}</span>
+            <span className="marker">
+              <AnimatedNumber value={t.income + t.unsure} format={nairaShort} duration={300} />
+            </span>
           </p>
         </div>
       </div>
@@ -48,16 +51,18 @@ function Summary({ t, live }: { t: Totals; live?: boolean }) {
         role="img"
         aria-label={`Income ${Math.round(pct(t.income))}%, unsure ${Math.round(pct(t.unsure))}%, not income ${Math.round(pct(t.notIncome))}%`}
       >
-        <span className="bg-naira transition-[width] duration-500" style={{ width: `${pct(t.income)}%` }} />
-        <span className="bg-amber transition-[width] duration-500" style={{ width: `${pct(t.unsure)}%` }} />
-        <span className="bg-stamp transition-[width] duration-500" style={{ width: `${pct(t.notIncome)}%` }} />
+        <span className="bg-naira transition-[width] duration-500 ease-out" style={{ width: `${pct(t.income)}%` }} />
+        <span className="bg-amber transition-[width] duration-500 ease-out" style={{ width: `${pct(t.unsure)}%` }} />
+        <span className="bg-stamp transition-[width] duration-500 ease-out" style={{ width: `${pct(t.notIncome)}%` }} />
       </div>
       <p className="mt-2 font-mono text-xs text-ink-2">
-        <span className="text-stamp">{nairaShort(t.notIncome)} not income</span>
+        <span className="text-stamp">
+          <AnimatedNumber value={t.notIncome} format={nairaShort} duration={300} /> not income
+        </span>
         {t.counts.unsure > 0 ? (
           <>
             {" · "}
-            <span className="text-amber">
+            <span className="text-amber tabular-nums">
               {t.counts.unsure} to confirm ({nairaShort(t.unsure)})
             </span>
           </>
@@ -76,7 +81,7 @@ function ChoiceButtons({ current, onPick, labels = ["It's income", "Not income"]
         type="button"
         aria-pressed={current === "income"}
         onClick={() => onPick("income")}
-        className={`min-h-11 cursor-pointer rounded-xl border-2 text-sm font-semibold ${
+        className={`min-h-11 cursor-pointer rounded-xl border-2 text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] ${
           current === "income" ? "border-naira bg-naira text-white" : "border-naira/40 text-naira hover:bg-naira-soft"
         }`}
       >
@@ -86,7 +91,7 @@ function ChoiceButtons({ current, onPick, labels = ["It's income", "Not income"]
         type="button"
         aria-pressed={current === "not_income"}
         onClick={() => onPick("not_income")}
-        className={`min-h-11 cursor-pointer rounded-xl border-2 text-sm font-semibold ${
+        className={`min-h-11 cursor-pointer rounded-xl border-2 text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98] ${
           current === "not_income" ? "border-stamp bg-stamp text-white" : "border-stamp/40 text-stamp hover:bg-stamp-soft"
         }`}
       >

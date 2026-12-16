@@ -2,34 +2,57 @@
 
 import { toPng } from "html-to-image";
 import { Check, CheckSquare, ClipboardCopy, LoaderCircle, PencilLine, RotateCcw, Share2, Square } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { estimate, filingSummary } from "@/lib/estimate";
 import { naira, nairaShort, percent } from "@/lib/money";
 import { stateInfo } from "@/lib/states";
 import { TAX_YEAR } from "@/lib/tax";
 import type { ClassifiedTxn, Details, StatementPeriod } from "@/lib/types";
 import type { Source } from "./WetinApp";
+import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Button, SampleTag, TopBar } from "./ui";
+
+const delayStyle = (ms: number): CSSProperties => ({ "--delay": `${ms}ms` }) as CSSProperties;
 
 function Line({ label, value, strong = false, tone }: { label: string; value: string; strong?: boolean; tone?: "minus" }) {
   return (
     <div className={`flex items-baseline gap-2 ${strong ? "font-bold" : ""}`}>
       <span className="min-w-0">{label}</span>
       <span className="leader" aria-hidden />
-      <span className={`shrink-0 ${tone === "minus" ? "text-stamp" : ""}`}>{value}</span>
+      <span className={`shrink-0 tabular-nums ${tone === "minus" ? "text-stamp" : ""}`}>{value}</span>
     </div>
   );
 }
 
 function MythCost({ mythTax, realTax, cost, who }: { mythTax: number; realTax: number; cost: number; who: string }) {
+  const reduced = useReducedMotion();
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    if (reduced) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [reduced]);
+
   if (mythTax <= 0) return null;
   const realPct = Math.max(2, (realTax / mythTax) * 100);
+  const barWidth = reduced || settled ? realPct : 100;
+
   return (
     <section aria-labelledby="myth-cost" className="rounded-2xl border-2 border-ink bg-receipt p-5 shadow-[0_4px_0_0_var(--color-ink)]">
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">The &quot;every transfer is taxed&quot; myth</p>
       {cost > 0 ? (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
-          Would have cost {who} <span className="marker">{naira(cost)}</span>
+          Would have cost {who}{" "}
+          <span className="marker marker-draw" style={delayStyle(340)}>
+            <AnimatedNumber value={cost} from={0} format={naira} duration={680} delay={200} />
+          </span>
         </h2>
       ) : (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
@@ -40,17 +63,22 @@ function MythCost({ mythTax, realTax, cost, who }: { mythTax: number; realTax: n
         <div>
           <div className="flex justify-between gap-3">
             <dt>If every naira that came in was taxed</dt>
-            <dd className="font-mono font-bold text-stamp">{naira(mythTax)}</dd>
+            <dd className="font-mono font-bold text-stamp tabular-nums">{naira(mythTax)}</dd>
           </div>
           <div className="mt-1 h-3 rounded-full bg-stamp" />
         </div>
         <div>
           <div className="flex justify-between gap-3">
             <dt>What the law actually counts</dt>
-            <dd className="font-mono font-bold text-naira">{naira(realTax)}</dd>
+            <dd className="font-mono font-bold text-naira">
+              <AnimatedNumber value={realTax} from={mythTax} format={naira} duration={760} delay={160} />
+            </dd>
           </div>
-          <div className="mt-1 h-3 rounded-full bg-paper-2">
-            <div className="h-3 rounded-full bg-naira transition-[width] duration-700" style={{ width: `${realPct}%` }} />
+          <div className="mt-1 h-3 overflow-hidden rounded-full bg-paper-2">
+            <div
+              className="h-3 rounded-full bg-naira transition-[width] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ width: `${barWidth}%` }}
+            />
           </div>
         </div>
       </dl>
@@ -138,75 +166,84 @@ export default function Receipt({
       )}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <div className="receipt-shadow">
-          <article aria-label="Tax receipt" className="receipt animate-print px-5 pt-8 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
-            <header className="text-center">
-              <p className="font-display text-2xl font-extrabold tracking-tight">WetinIOwe</p>
-              <p className="text-xs uppercase tracking-widest">Personal income tax · estimate</p>
-              <p className="text-xs text-ink-2">Year of assessment {TAX_YEAR} · Nigeria Tax Act 2025</p>
-            </header>
-            <hr className="dashed-rule my-4" />
+        <div>
+          <div className="receipt-slot relative z-10 mx-3" aria-hidden />
+          <div className="receipt-shadow -mt-2">
+            <article aria-label="Tax receipt" className="receipt animate-print px-5 pt-9 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
+              <header className="receipt-line text-center" style={delayStyle(80)}>
+                <p className="font-display text-2xl font-extrabold tracking-tight">WetinIOwe</p>
+                <p className="text-xs uppercase tracking-widest">Personal income tax · estimate</p>
+                <p className="text-xs text-ink-2">Year of assessment {TAX_YEAR} · Nigeria Tax Act 2025</p>
+              </header>
+              <hr className="dashed-rule my-4" />
 
-            <div className="space-y-1">
-              <Line label="Money that came in" value={naira(totals.inflow)} />
-              <Line label="Not income" value={`−${naira(totals.notIncome)}`} tone="minus" />
-              <Line label="Counts as income" value={naira(e.counted)} strong />
-              {totals.unsure > 0 && <p className="text-xs text-amber">incl. {naira(totals.unsure)} you didn&apos;t confirm, counted to be safe</p>}
-              {e.factor !== 1 && <Line label={`Projected to 12 months (×${(12 / e.months).toFixed(2)})`} value={naira(e.grossIncome)} strong />}
-            </div>
+              <div className="receipt-line space-y-1" style={delayStyle(160)}>
+                <Line label="Money that came in" value={naira(totals.inflow)} />
+                <Line label="Not income" value={`−${naira(totals.notIncome)}`} tone="minus" />
+                <Line label="Counts as income" value={naira(e.counted)} strong />
+                {totals.unsure > 0 && <p className="text-xs text-amber">incl. {naira(totals.unsure)} you didn&apos;t confirm, counted to be safe</p>}
+                {e.factor !== 1 && <Line label={`Projected to 12 months (×${(12 / e.months).toFixed(2)})`} value={naira(e.grossIncome)} strong />}
+              </div>
 
-            <hr className="dashed-rule my-4" />
-            <p className="text-xs uppercase tracking-widest text-ink-2">Reliefs</p>
-            <div className="mt-1 space-y-1">
-              {r.reliefs.rentRelief > 0 && <Line label="Rent relief (20%)" value={`−${naira(r.reliefs.rentRelief)}`} tone="minus" />}
-              {r.reliefs.businessExpenses > 0 && <Line label="Work costs" value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />}
-              {r.reliefs.pension > 0 && <Line label="Pension" value={`−${naira(r.reliefs.pension)}`} tone="minus" />}
-              {r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest > 0 && (
-                <Line
-                  label="NHF, NHIS, insurance, home loan"
-                  value={`−${naira(r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest)}`}
-                  tone="minus"
-                />
-              )}
-              {r.reliefs.total === 0 && <p className="text-ink-2">None added</p>}
-              <Line label="Taxable income" value={naira(r.taxableIncome)} strong />
-            </div>
+              <hr className="dashed-rule my-4" />
+              <div className="receipt-line" style={delayStyle(240)}>
+                <p className="text-xs uppercase tracking-widest text-ink-2">Reliefs</p>
+                <div className="mt-1 space-y-1">
+                  {r.reliefs.rentRelief > 0 && <Line label="Rent relief (20%)" value={`−${naira(r.reliefs.rentRelief)}`} tone="minus" />}
+                  {r.reliefs.businessExpenses > 0 && <Line label="Work costs" value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />}
+                  {r.reliefs.pension > 0 && <Line label="Pension" value={`−${naira(r.reliefs.pension)}`} tone="minus" />}
+                  {r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest > 0 && (
+                    <Line
+                      label="NHF, NHIS, insurance, home loan"
+                      value={`−${naira(r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest)}`}
+                      tone="minus"
+                    />
+                  )}
+                  {r.reliefs.total === 0 && <p className="text-ink-2">None added</p>}
+                  <Line label="Taxable income" value={naira(r.taxableIncome)} strong />
+                </div>
+              </div>
 
-            <hr className="dashed-rule my-4" />
-            <div className="space-y-1">
-              {r.bands
-                .filter((b, i) => b.amountInBand > 0 || i === 0)
-                .map((b) => (
-                  <div key={b.label} className="grid grid-cols-[1fr_auto_auto] gap-x-3">
-                    <span>{b.label}</span>
-                    <span className="text-ink-2">@{Math.round(b.rate * 100)}%</span>
-                    <span className="min-w-[6.5rem] text-right">{naira(b.tax)}</span>
-                  </div>
-                ))}
-            </div>
+              <hr className="dashed-rule my-4" />
+              <div className="receipt-line space-y-1" style={delayStyle(320)}>
+                {r.bands
+                  .filter((b, i) => b.amountInBand > 0 || i === 0)
+                  .map((b) => (
+                    <div key={b.label} className="grid grid-cols-[1fr_auto_auto] gap-x-3">
+                      <span>{b.label}</span>
+                      <span className="text-ink-2">@{Math.round(b.rate * 100)}%</span>
+                      <span className="min-w-[6.5rem] text-right tabular-nums">{naira(b.tax)}</span>
+                    </div>
+                  ))}
+              </div>
 
-            <hr className="dashed-rule my-4" />
-            <div className="text-center">
-              <p className="text-xs uppercase tracking-widest">Total tax for {TAX_YEAR}</p>
-              <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
-                <span className="marker">{naira(r.totalTax)}</span>
-              </p>
-              {owesNothing ? (
-                <p className="mt-2 font-sans text-base font-semibold text-naira">You owe ₦0, but you still need to file.</p>
-              ) : (
-                <p className="mt-2">
-                  Effective rate {percent(r.effectiveRate)} · set aside <b>{naira(r.monthlySetAside)}</b>/month
+              <hr className="dashed-rule my-4" />
+              <div className="receipt-line text-center" style={delayStyle(400)}>
+                <p className="text-xs uppercase tracking-widest">Total tax for {TAX_YEAR}</p>
+                <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
+                  <span className="marker marker-draw" style={delayStyle(480)}>
+                    <AnimatedNumber value={r.totalTax} from={0} format={naira} duration={640} delay={240} />
+                  </span>
                 </p>
-              )}
-            </div>
+                {owesNothing ? (
+                  <p className="mt-2 font-sans text-base font-semibold text-naira">You owe ₦0, but you still need to file.</p>
+                ) : (
+                  <p className="mt-2">
+                    Effective rate {percent(r.effectiveRate)} · set aside <b className="tabular-nums">{naira(r.monthlySetAside)}</b>/month
+                  </p>
+                )}
+              </div>
 
-            <hr className="dashed-rule my-4" />
-            <p className="text-center font-sans text-base">
-              Your inflow no be your income: only <b>{percent(e.countsShare, 0)}</b> of what came in counts.
-            </p>
-            <div className="barcode mx-auto mt-5 w-3/4" aria-hidden />
-            <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">Estimate · not tax advice</p>
-          </article>
+              <hr className="dashed-rule my-4" />
+              <div className="receipt-line" style={delayStyle(480)}>
+                <p className="text-center font-sans text-base">
+                  Your inflow no be your income: only <b>{percent(e.countsShare, 0)}</b> of what came in counts.
+                </p>
+                <div className="barcode mx-auto mt-5 w-3/4" aria-hidden />
+                <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">Estimate · not tax advice</p>
+              </div>
+            </article>
+          </div>
         </div>
 
         <div className="mt-6 space-y-6 lg:sticky lg:top-6 lg:mt-0">
@@ -219,7 +256,7 @@ export default function Receipt({
                 Share card
               </Button>
               <Button variant="secondary" onClick={copySummary} aria-label="Copy figures for your tax form">
-                {copied ? <Check className="size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
+                {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
                 <span className="hidden sm:inline">{copied ? "Copied" : "Copy figures"}</span>
               </Button>
               <Button variant="secondary" onClick={onBack} aria-label="Edit rent and reliefs">
@@ -246,10 +283,14 @@ export default function Receipt({
                     type="button"
                     aria-pressed={!!done[i]}
                     onClick={() => setDone((d) => ({ ...d, [i]: !d[i] }))}
-                    className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-receipt p-4 text-left"
+                    className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-receipt p-4 text-left transition-colors duration-200 hover:bg-paper-2/60"
                   >
-                    {done[i] ? <CheckSquare className="size-6 shrink-0 text-naira" aria-hidden /> : <Square className="size-6 shrink-0 text-ink-3" aria-hidden />}
-                    <span className={done[i] ? "text-ink-3 line-through" : ""}>{s}</span>
+                    {done[i] ? (
+                      <CheckSquare className="animate-pop size-6 shrink-0 text-naira" aria-hidden />
+                    ) : (
+                      <Square className="size-6 shrink-0 text-ink-3" aria-hidden />
+                    )}
+                    <span className={`transition-colors duration-200 ${done[i] ? "text-ink-3 line-through" : ""}`}>{s}</span>
                   </button>
                 </li>
               ))}
