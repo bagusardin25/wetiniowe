@@ -365,18 +365,18 @@ export default function Receipt({
         </p>
       )}
 
-      {/* Phones: the answer first, before the receipt prints. A button, not a #link: a hash change would
-          count as a step in the app's history and send the user back home. */}
+      {/* The answer first, before the receipt prints, on phones and laptops. A button, not a #link: a hash
+          change would count as a step in the app's history and send the user back home. */}
       <button
         type="button"
         onClick={() => document.getElementById("todo")?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start", inline: "nearest" })}
-        className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-receipt px-4 py-3 text-left shadow-[0_4px_0_0_var(--color-ink)] lg:hidden"
+        className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-receipt px-4 py-3 text-left shadow-[0_4px_0_0_var(--color-ink)] lg:mb-6 lg:px-6 lg:py-4"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-xs uppercase tracking-widest text-ink-3">
+          <span className="block font-mono text-[0.68rem] tracking-wide whitespace-nowrap text-ink-3 uppercase sm:text-xs sm:tracking-widest">
             {credits > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
           </span>
-          <span className="block font-display text-2xl font-extrabold tabular-nums">{naira(e.toPay)}</span>
+          <span className="block font-display text-2xl font-extrabold tabular-nums lg:text-3xl">{naira(e.toPay)}</span>
         </span>
         <span className="shrink-0 text-right text-sm text-ink-2">
           {t("File by 31 Mar 2027")}
@@ -788,7 +788,7 @@ export default function Receipt({
                 <p className="font-display text-3xl font-extrabold">WetinIOwe</p>
                 {isSample && (
                   <span className="rounded-full bg-amber-soft px-4 py-1 font-mono text-lg font-bold uppercase tracking-wider text-amber">
-                    Sample data · fictional
+                    {t("Sample data · fictional")}
                   </span>
                 )}
               </div>
@@ -797,32 +797,32 @@ export default function Receipt({
               </p>
               {!hideAmounts && e.mythCost > 0 && (
                 <p className="mt-8 text-3xl text-ink-2">
-                  The &quot;every transfer is taxed&quot; myth would have cost me <b className="text-stamp">{nairaShort(e.mythCost)}</b>.
+                  {t("The \"every transfer is taxed\" myth would have cost me")} <b className="text-stamp">{nairaShort(e.mythCost)}</b>.
                 </p>
               )}
             </div>
             <p className="font-mono text-2xl text-ink-2">
-              Check yours at <b className="text-ink">{SITE}</b>
+              {t("Check yours at")} <b className="text-ink">{SITE}</b>
               <br />
-              before 31 March 2027
+              {t("before 31 March 2027")}
             </p>
           </div>
           <div className="receipt flex w-[430px] flex-col justify-center px-9 py-12 font-mono text-2xl">
-            <p className="text-center text-lg uppercase tracking-widest">My {TAX_YEAR} tax check</p>
-            {e.factor !== 1 && <p className="text-center text-base text-ink-2">{e.months} months of statements · tax for the year</p>}
+            <p className="text-center text-lg uppercase tracking-widest">{t("My {year} tax check", { year: TAX_YEAR })}</p>
+            {e.factor !== 1 && <p className="text-center text-base text-ink-2">{t("{n} months of statements · tax for the year", { n: e.months })}</p>}
             <hr className="dashed-rule my-6" />
             {hideAmounts ? (
               <>
-                <p>Counts as income</p>
+                <p>{t("Counts as income")}</p>
                 <p className="font-display text-7xl font-extrabold">{percent(e.countsShare, 0)}</p>
-                <p className="mt-2 text-xl text-ink-2">of what came in</p>
+                <p className="mt-2 text-xl text-ink-2">{t("of what came in")}</p>
               </>
             ) : (
               <>
-                <Line label="Came in" value={nairaShort(totals.inflow)} />
-                <Line label="Income" value={nairaShort(e.counted)} />
+                <Line label={t("Came in")} value={nairaShort(totals.inflow)} />
+                <Line label={t("Income")} value={nairaShort(e.counted)} />
                 <hr className="dashed-rule my-6" />
-                <p className="text-lg uppercase tracking-widest">{credits > 0 ? "Left to pay" : "Tax owed"}</p>
+                <p className="text-lg uppercase tracking-widest">{credits > 0 ? t("Left to pay") : t("Tax owed")}</p>
                 <p className="font-display text-6xl font-extrabold">
                   <span className="marker">{nairaShort(e.toPay)}</span>
                 </p>

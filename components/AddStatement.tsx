@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ClipboardPaste, Download, FileSpreadsheet, FileText, KeyRound, Landmark, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ClipboardPaste, Download, FileSpreadsheet, FileText, KeyRound, Landmark, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { convertToNaira, parseAlerts, parseStatementCSV, parseStatementSpreadsheet } from "@/lib/parse";
 import { parseTypedAmount } from "@/lib/money";
@@ -46,6 +46,7 @@ export default function AddStatement({
   accounts,
   onBack,
   onLoaded,
+  onResume,
 }: {
   mode: "first" | "another";
   pasteText: string;
@@ -54,6 +55,8 @@ export default function AddStatement({
   onBack: () => void;
   /** Returns an error to show when nothing new was added (e.g. the same file twice). */
   onLoaded: (loads: Loaded[], preset?: Partial<Details>) => string | null;
+  /** Set when statements are already loaded: go back to sorting them instead of starting again. */
+  onResume?: () => void;
 }) {
   const { t } = useT();
   const another = mode === "another";
@@ -244,6 +247,20 @@ export default function AddStatement({
   return (
     <div className="animate-page">
       <TopBar onBack={onBack} step={1} title={another ? t("Add another account") : t("Add your statement")} />
+
+      {!another && onResume && accounts.length > 0 && (
+        <button
+          type="button"
+          onClick={onResume}
+          className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-naira/40 bg-naira-soft/50 p-4 text-left text-sm transition-colors hover:bg-naira-soft"
+        >
+          <span>
+            <span className="block font-semibold text-naira-2">{t("Continue sorting")}</span>
+            <span className="block text-ink-2">{t("Already loaded: {accounts}. Uploading a new file starts over.", { accounts: accounts.join(" + ") })}</span>
+          </span>
+          <ArrowRight className="size-5 shrink-0 text-naira-2" aria-hidden />
+        </button>
+      )}
 
       {another && (
         <div className="mb-4 flex gap-3 rounded-2xl border-2 border-naira/30 bg-naira-soft/50 p-4 text-sm">
