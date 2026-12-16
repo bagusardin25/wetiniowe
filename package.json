@@ -1,0 +1,42 @@
+{
+  "name": "wetiniowe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Your inflow no be your income: turn a Nigerian bank statement into a 2026 personal income tax estimate under the Nigeria Tax Act 2025.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bagusardin25/wetiniowe.git"
+  },
+  "homepage": "https://wetiniowe.vercel.app",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "html-to-image": "^1.11.13",
+    "lucide-react": "^1.92.0",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.2",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}
