@@ -77,7 +77,7 @@ export async function readPdfItems(
     await task.destroy();
   }
   if (!items.length) {
-    throw new PdfReadError("no_text", "This PDF has no text inside (it looks like a scan or a photo).");
+    throw new PdfReadError("no_text", "This PDF has no text we can read: it may be empty, or a scan or photo of a statement.");
   }
   return items;
 }

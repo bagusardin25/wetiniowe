@@ -13,6 +13,8 @@ export type Reason =
   | "loan"
   | "ajo_payout"
   | "gift_label_on_business" // "gift" written on a payment from a business
+  | "sales" // POS takings, card settlements, goods sold: turnover, taxed on profit
+  | "crypto_sale" // selling crypto (Binance P2P etc.): only the gain is income
   | "unknown";
 
 export type LabelSource = "rule" | "ai" | "user";
@@ -64,9 +66,12 @@ export interface ParseResult {
   period: StatementPeriod | null;
   skippedDebits: number;
   warnings: string[];
+  /** Set when the statement is not in naira (e.g. "USD"): amounts must be converted before use. */
+  currency?: string;
 }
 
-export type StateCode = "KW" | "LA" | "FC" | "OY" | "OG" | "RI" | "OTHER";
+/** Two-letter code of a state or the FCT (see lib/states.ts). */
+export type StateCode = string;
 
 /** What the user tells us on the details screen. All annual naira amounts. */
 export interface Details {
@@ -80,9 +85,15 @@ export interface Details {
   businessExpensesAnnual: number;
   projectToFullYear: boolean;
   /** Did the employer already take tax (PAYE) from the salary? null = not asked or not answered. */
-  payeAnswer?: "yes" | "no" | null;
+  payeAnswer?: "yes" | "no" | "unsure" | null;
   /** PAYE taken in the year, from payslips (or our estimate). Credited against the tax. */
   payeAnnual?: number;
+  /** true while payeAnnual is our estimate, false once the user typed their own figure. */
+  payeEstimated?: boolean;
+  /** Withholding tax clients deducted (on credit notes). Added back to income and credited, like PAYE. */
+  whtAnnual?: number;
+  /** What the user paid for the crypto they sold: only the gain is income. */
+  cryptoCostAnnual?: number;
 }
 
 export interface TaxInput {
