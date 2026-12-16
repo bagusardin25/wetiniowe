@@ -66,6 +66,30 @@ export function sameStatement(a: Pick<ParseResult, "txns">, b: Pick<ParseResult,
   return sig(a) === sig(b);
 }
 
+const lineKey = (t: Txn) => `${t.date}|${Math.round(t.amount * 100)}|${t.narration.toUpperCase().replace(/[^A-Z0-9]+/g, "")}`;
+
+/**
+ * Leave out lines a statement shares with ones already added: two exports of the same
+ * account whose dates overlap would otherwise count the overlap twice. Each existing
+ * line cancels one new copy, so two real ₦5,000 transfers on the same day both stay.
+ */
+export function dropOverlap(existing: Account[], parsed: Pick<ParseResult, "txns" | "outflows">): { txns: Txn[]; outflows: Txn[]; dropped: number } {
+  const seen = new Map<string, number>();
+  for (const a of existing) for (const t of [...a.txns, ...a.outflows]) seen.set(lineKey(t), (seen.get(lineKey(t)) ?? 0) + 1);
+  let dropped = 0;
+  const keep = (t: Txn) => {
+    const k = lineKey(t);
+    const n = seen.get(k) ?? 0;
+    if (!n) return true;
+    seen.set(k, n - 1);
+    dropped++;
+    return false;
+  };
+  const txns = parsed.txns.filter(keep);
+  const outflows = parsed.outflows.filter(keep);
+  return { txns, outflows, dropped };
+}
+
 const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
 
 /**
