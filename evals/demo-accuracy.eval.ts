@@ -21,7 +21,16 @@ const URL_ = process.env.EVAL_URL ?? "http://localhost:3210/api/classify";
 const RUNS = Number(process.env.EVAL_RUNS ?? 3);
 const OUT = process.env.EVAL_OUT ?? "evidence/ai-accuracy";
 
-const FILES: { file: string; kind: "csv" | "xlsx" | "pdf" | "alerts"; password?: string }[] = [
+type EvalFile = { file: string; kind: "csv" | "xlsx" | "pdf" | "alerts"; password?: string };
+
+// EVAL_SET=public runs the fictional sample PDFs shipped in public/samples/ instead.
+const PUBLIC: EvalFile[] = [
+  { file: "public/samples/sample-opay-style-statement.pdf", kind: "pdf" },
+  { file: "public/samples/sample-gtbank-style-statement-locked.pdf", kind: "pdf", password: "2026" },
+  { file: "public/samples/sample-access-style-statement.pdf", kind: "pdf" },
+];
+
+const DEMO: EvalFile[] = [
   { file: "demo-gtbank-freelancer-2026.csv", kind: "csv" },
   { file: "demo-access-under-800k-2026.csv", kind: "csv" },
   { file: "demo-kuda-creator-2026.xlsx", kind: "xlsx" },
@@ -30,8 +39,11 @@ const FILES: { file: string; kind: "csv" | "xlsx" | "pdf" | "alerts"; password?:
   { file: "demo-opay-alerts-2026.txt", kind: "alerts" },
 ];
 
-async function parse(f: (typeof FILES)[number]): Promise<ParseResult> {
-  const path = `${DIR}/${f.file}`;
+const FILES = process.env.EVAL_SET === "public" ? PUBLIC : DEMO;
+const pathOf = (f: EvalFile) => (f.file.includes("/") ? f.file : `${DIR}/${f.file}`);
+
+async function parse(f: EvalFile): Promise<ParseResult> {
+  const path = pathOf(f);
   if (f.kind === "csv") return parseStatementCSV(readFileSync(path, "utf8"));
   if (f.kind === "alerts") return parseAlerts(readFileSync(path, "utf8"));
   const buf = readFileSync(path);
@@ -70,8 +82,8 @@ const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 it(
   "demo statements: parsing, rules and AI accuracy",
   async () => {
-    if (!existsSync(DIR)) {
-      console.warn(`${DIR}/ not found, skipping`);
+    if (!FILES.some((f) => existsSync(pathOf(f)))) {
+      console.warn("no eval files found, skipping");
       return;
     }
     const rows: Row[] = [];
@@ -79,7 +91,7 @@ it(
     const latencies: number[] = [];
 
     for (const f of FILES) {
-      if (!existsSync(`${DIR}/${f.file}`)) continue;
+      if (!existsSync(pathOf(f))) continue;
       const parsed = await parse(f);
       fileStats.push({
         file: f.file,

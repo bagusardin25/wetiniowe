@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-16T14:43:08.064Z",
+  "endpoint": "http://localhost:3210/api/classify",
+  "model": "claude-haiku-5-5",
+  "runs": 3,
+  "files": [
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "kind": "pdf",
+      "credits": 17,
+      "debits": 22,
+      "method": "header",
+      "warnings": []
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "kind": "pdf",
+      "credits": 14,
+      "debits": 47,
+      "method": "header",
+      "warnings": []
+    },
+    {
+      "file": "public/samples/sample-access-style-statement.pdf",
+      "kind": "pdf",
+      "credits": 13,
+      "debits": 55,
+      "method": "header",
+      "warnings": []
+    }
+  ],
+  "lines": 44,
+  "judged": 44,
+  "unjudged": [],
+  "rules": {
+    "decided": 32,
+    "correct": 32,
+    "precision": "100.0%",
+    "leftForAi": 12
+  },
+  "ai": {
+    "linesPerRun": 12,
+    "correctPerRun": [
+      12,
+      12,
+      12
+    ],
+    "accuracyMean": "100.0%",
+    "consistentAcrossRuns": "12/12",
+    "latencyMsMean": 1934,
+    "latencyMsMax": 2991
+  },
+  "endToEnd": {
+    "correctPerRun": [
+      44,
+      44,
+      44
+    ],
+    "accuracyMean": "100.0%",
+    "moneyWeightedMean": "100.0%",
+    "missedIncomePerRun": [
+      0,
+      0,
+      0
+    ],
+    "falseIncomePerRun": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mistakes": [],
+  "aiDecisions": [
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "narration": "Transfer from ADA OBI",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "narration": "NIP/ACCESS/TUNDE BAKARE/BACKEND FIX",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "narration": "Transfer from NWOSU KELECHI",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "narration": "NIP/GTB/KEMI ADEYEMI/API INTEGRATION BALANCE",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-opay-style-statement.pdf",
+      "narration": "TRF/EMEKA/PAYBACK WHAT I OWE YOU",
+      "expected": "not_income",
+      "ai": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "narration": "NIP CR/OPAY/OKONKWO EMEKA",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "narration": "TRANSFER FROM IBRAHIM MUSA",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "narration": "NIP CR/ZENITH/BELLO AISHA/LOGO WORK",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "narration": "TRF/OLA/THANKS FOR THE FLYER",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-gtbank-style-statement-locked.pdf",
+      "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "file": "public/samples/sample-access-style-statement.pdf",
+      "narration": "TRANSFER FROM CHUKA OBI",
+      "expected": "ask",
+      "ai": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "file": "public/samples/sample-access-style-statement.pdf",
+      "narration": "GIFT FROM LUXE STUDIOS",
+      "expected": "income",
+      "ai": [
+        "income",
+        "income",
+        "income"
+      ]
+    }
+  ]
+}
