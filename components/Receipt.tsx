@@ -3,6 +3,7 @@
 import { toPng } from "html-to-image";
 import { CalendarPlus, Check, CheckSquare, ClipboardCopy, FileDown, LoaderCircle, MessageCircle, PencilLine, RotateCcw, Share2, Smartphone, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { savingPlan } from "@/lib/dates";
 import { estimate, filingSummary } from "@/lib/estimate";
 import { deadlineICS, downloadText, taxPackCSV, whatsappShareUrl } from "@/lib/export";
 import { naira, nairaShort, percent } from "@/lib/money";
@@ -14,6 +15,7 @@ import BandTimeline from "./BandTimeline";
 import { useT, type T } from "./i18n";
 import type { Source } from "./WetinApp";
 import WhatIf from "./WhatIf";
+import { useToday } from "./useToday";
 import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Button, SampleTag, TopBar } from "./ui";
 
@@ -122,7 +124,16 @@ export default function Receipt({
   const e = useMemo(() => estimate(txns, details, period), [txns, details, period]);
   const { totals, result: r } = e;
   const state = stateInfo(details.state);
-  const owesNothing = r.totalTax === 0;
+  const owesNothing = e.toPay === 0;
+  // Before the browser reports today's date, plan from the start of the tax year.
+  const today = useToday() ?? `${TAX_YEAR}-01-01`;
+  const plan = savingPlan(e.toPay, today);
+  const planText =
+    plan.months === 0
+      ? t("The deadline has passed: pay it as soon as you can.")
+      : plan.months === 1
+        ? t("Pay it all this month, before 31 March.")
+        : t("Set aside {month} a month for the {n} months left ({from} – {to}).", { month: naira(plan.perMonth), n: plan.months, from: plan.from, to: plan.to });
   const who = source?.kind === "sample" ? source.persona.name : "you";
 
   const [hideAmounts, setHideAmounts] = useState(false);
@@ -158,7 +169,7 @@ export default function Receipt({
   }
 
   function calendar() {
-    downloadText("wetiniowe-file-2026-tax.ics", deadlineICS({ irs: state.irs, taxDue: r.totalTax, setAside: r.monthlySetAside }), "text/calendar");
+    downloadText("wetiniowe-file-2026-tax.ics", deadlineICS({ irs: state.irs, taxDue: e.toPay, setAside: plan.perMonth }), "text/calendar");
   }
 
   function taxPack() {
@@ -185,7 +196,7 @@ export default function Receipt({
     t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0.", { year: TAX_YEAR, irs: state.irs }),
     owesNothing
       ? t("Nothing to pay this year. Check again if your income grows.")
-      : t("Pay {tax} before the deadline, and set aside {month} a month from January.", { tax: naira(r.totalTax), month: naira(r.monthlySetAside) }),
+      : `${t("Pay {tax} by 31 March 2027.", { tax: naira(e.toPay) })} ${planText}`,
   ];
 
   return (
@@ -262,20 +273,42 @@ export default function Receipt({
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line text-center" style={delayStyle(400)}>
-                <p className="text-xs uppercase tracking-widest">{t("Total tax for {year}", { year: TAX_YEAR })}</p>
+                {e.paye > 0 && (
+                  <div className="mb-3 space-y-1 text-left">
+                    <Line label={t("Tax for {year}", { year: TAX_YEAR })} value={naira(r.totalTax)} />
+                    <Line label={t("Already taken as PAYE")} value={`−${naira(e.paye)}`} tone="minus" />
+                  </div>
+                )}
+                <p className="text-xs uppercase tracking-widest">
+                  {e.paye > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+                </p>
                 <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
                   <span className="marker marker-draw" style={delayStyle(480)}>
-                    <AnimatedNumber value={r.totalTax} from={0} format={naira} duration={640} delay={240} />
+                    <AnimatedNumber value={e.toPay} from={0} format={naira} duration={640} delay={240} />
                   </span>
                 </p>
                 {owesNothing ? (
-                  <p className="mt-2 font-sans text-base font-semibold text-naira">{t("You owe ₦0, but you still need to file.")}</p>
-                ) : (
-                  <p className="mt-2">
-                    {t("Effective rate {rate} · set aside", { rate: percent(r.effectiveRate) })}{" "}
-                    <b className="tabular-nums">{naira(r.monthlySetAside)}</b>
-                    {t("/month")}
+                  <p className="mt-2 font-sans text-base font-semibold text-naira">
+                    {e.overpaid > 0
+                      ? t("PAYE covered it, with {amount} to spare: you may get that back when you file.", { amount: naira(e.overpaid) })
+                      : e.paye > 0
+                        ? t("PAYE covered it. You still need to file.")
+                        : t("You owe ₦0, but you still need to file.")}
                   </p>
+                ) : (
+                  <>
+                    <p className="mt-2">{t("Effective rate {rate}", { rate: percent(r.effectiveRate) })}</p>
+                    <p className="mt-1 font-sans text-sm">
+                      {plan.months > 1 ? (
+                        <>
+                          {t("Set aside")} <b className="tabular-nums">{naira(plan.perMonth)}</b>
+                          {t("/month")} · {t("{n} months to 31 Mar", { n: plan.months })}
+                        </>
+                      ) : (
+                        planText
+                      )}
+                    </p>
+                  </>
                 )}
               </div>
 
@@ -298,7 +331,7 @@ export default function Receipt({
               who={who}
               t={t}
             />
-            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} t={t} />
+            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} paye={e.paye} today={today} t={t} />
           </div>
         </div>
 
@@ -432,9 +465,9 @@ export default function Receipt({
                 <Line label="Came in" value={nairaShort(totals.inflow)} />
                 <Line label="Income" value={nairaShort(e.counted)} />
                 <hr className="dashed-rule my-6" />
-                <p className="text-lg uppercase tracking-widest">Tax owed</p>
+                <p className="text-lg uppercase tracking-widest">{e.paye > 0 ? "Left to pay" : "Tax owed"}</p>
                 <p className="font-display text-6xl font-extrabold">
-                  <span className="marker">{nairaShort(r.totalTax)}</span>
+                  <span className="marker">{nairaShort(e.toPay)}</span>
                 </p>
               </>
             )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { savingPlan } from "@/lib/dates";
 import { naira, nairaShort, percent } from "@/lib/money";
 import { computeTax, PIT_BANDS } from "@/lib/tax";
 import type { Details } from "@/lib/types";
@@ -17,7 +18,21 @@ function topRate(taxable: number): number {
 }
 
 /** Slide in money that might still come in before 31 December and see the tax move. */
-export default function WhatIf({ details, grossIncome, tax, t }: { details: Details; grossIncome: number; tax: number; t: T }) {
+export default function WhatIf({
+  details,
+  grossIncome,
+  tax,
+  paye,
+  today,
+  t,
+}: {
+  details: Details;
+  grossIncome: number;
+  tax: number;
+  paye: number;
+  today: string;
+  t: T;
+}) {
   const id = useId();
   const step = 50_000;
   const max = Math.max(1_000_000, Math.ceil((grossIncome * 0.6) / step) * step);
@@ -26,6 +41,7 @@ export default function WhatIf({ details, grossIncome, tax, t }: { details: Deta
   const more = next.totalTax - tax;
   const keep = extra - more;
   const rate = topRate(next.taxableIncome);
+  const plan = savingPlan(Math.max(0, next.totalTax - paye), today);
 
   return (
     <section aria-labelledby={`${id}-h`} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
@@ -71,7 +87,9 @@ export default function WhatIf({ details, grossIncome, tax, t }: { details: Deta
       <p className="mt-2 text-sm text-ink-2">
         {extra === 0
           ? t("Your next ₦1,000 is taxed at {rate}. Slide to try a bigger year.", { rate: percent(rate, 0) })
-          : t("Your top band would be {rate}, so set aside {month} a month instead.", { rate: percent(rate, 0), month: naira(next.monthlySetAside) })}
+          : plan.months > 1
+            ? t("Your top band would be {rate}, so set aside {month} a month until 31 March instead.", { rate: percent(rate, 0), month: naira(plan.perMonth) })
+            : t("Your top band would be {rate}.", { rate: percent(rate, 0) })}
       </p>
     </section>
   );

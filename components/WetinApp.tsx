@@ -6,7 +6,8 @@ import { suggestLabels } from "@/lib/api";
 import { classifyAll } from "@/lib/classify";
 import { DEFAULT_DETAILS } from "@/lib/defaults";
 import { periodOf } from "@/lib/parse";
-import { applyFound, detectReliefs } from "@/lib/reliefs";
+import { estimatePaye, salaryLines } from "@/lib/paye";
+import { applyFound, defaultOff, detectReliefs } from "@/lib/reliefs";
 import { getPersona, type Persona } from "@/lib/samples";
 import { clearSession, saveSession, type SavedSession, type SavedSource } from "@/lib/session";
 import type { Category, ClassifiedTxn, Details, ParseResult, StatementPeriod } from "@/lib/types";
@@ -81,6 +82,15 @@ export default function WetinApp() {
       period,
     );
   }, [accounts, ownTransfers, period]);
+
+  // Salary that may have had PAYE taken out already, for the question on the reliefs screen.
+  const salary = useMemo(() => {
+    const lines = salaryLines(txns);
+    const total = lines.reduce((s, t) => s + t.amount, 0);
+    const months = period?.months ?? 12;
+    const factor = details.projectToFullYear && months < 12 ? 12 / months : 1;
+    return { count: lines.length, total, estimate: estimatePaye(total * factor) };
+  }, [txns, period, details.projectToFullYear]);
 
   // Browser back button moves between steps instead of leaving the app.
   useEffect(() => {
@@ -175,17 +185,22 @@ export default function WetinApp() {
       setPeriod(merged);
       setWarnings(loads.flatMap((l) => l.parsed.warnings));
       if (mode === "first") {
-        setFoundOff([]);
+        const off = defaultOff(foundNow);
+        setFoundOff(off);
         setFurthest("sort");
-        setDetails(applyFound({ ...DEFAULT_DETAILS, ...preset }, foundNow, () => true));
+        setDetails(applyFound({ ...DEFAULT_DETAILS, ...preset }, foundNow, (k) => !off.includes(k)));
       } else {
-        setDetails((d) => applyFound(d, foundNow, (k) => !foundOff.includes(k)));
+        // New "looks like rent" groups start unticked when a payment that says rent exists.
+        const seen = new Set(found.map((g) => g.key));
+        const off = [...foundOff, ...defaultOff(foundNow).filter((k) => !seen.has(k))];
+        setFoundOff(off);
+        setDetails((d) => applyFound(d, foundNow, (k) => !off.includes(k)));
       }
       go("sort");
       void askAi(labelled);
       return null;
     },
-    [accounts, txns, foundOff, go, askAi],
+    [accounts, txns, found, foundOff, go, askAi],
   );
 
   const loadStatement = useCallback(
@@ -311,6 +326,7 @@ export default function WetinApp() {
           period={period}
           found={found}
           foundOff={foundOff}
+          salary={salary}
           onToggleFound={toggleFound}
           onChange={setDetails}
           onBack={back}

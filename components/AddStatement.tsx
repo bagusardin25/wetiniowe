@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ClipboardPaste, Download, FileSpreadsheet, FileText, KeyRound, Landmark, LoaderCircle, Lock, TriangleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { parseAlerts, parseStatementCSV, parseStatementSpreadsheet } from "@/lib/parse";
 import { isPdf, parseStatementPdf, PdfReadError } from "@/lib/pdf";
 import type { ParseResult } from "@/lib/types";
@@ -60,6 +60,24 @@ export default function AddStatement({
   const fileId = useId();
   const pasteId = useId();
   const passwordId = useId();
+  const errorRef = useRef<HTMLDivElement>(null);
+  const lockedRef = useRef<HTMLFormElement>(null);
+
+  // A message that appears below the fold is easy to miss on a phone: bring it into view.
+  useEffect(() => {
+    if (!errors.length || !errorRef.current) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    errorRef.current.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+    errorRef.current.focus({ preventScroll: true });
+  }, [errors]);
+
+  // Same for the password prompt of a locked PDF, with the cursor ready in the field.
+  useEffect(() => {
+    if (!locked || !lockedRef.current) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    lockedRef.current.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+    lockedRef.current.querySelector("input")?.focus({ preventScroll: true });
+  }, [locked]);
 
   function deliver(parsed: ParseResult, src: Source) {
     const err = onLoaded([{ parsed, src }]);
@@ -245,7 +263,8 @@ export default function AddStatement({
                 setBusy(true);
                 void readPdf(locked.name, locked.buffer, password).finally(() => setBusy(false));
               }}
-              className="animate-rise space-y-3 rounded-2xl border-2 border-amber/50 bg-amber-soft/60 p-4"
+              ref={lockedRef}
+              className="animate-rise scroll-mt-6 space-y-3 rounded-2xl border-2 border-amber/50 bg-amber-soft/60 p-4"
             >
               <p className="flex items-center gap-2 font-semibold">
                 <KeyRound className="size-5 text-amber" aria-hidden />
@@ -394,7 +413,12 @@ export default function AddStatement({
       )}
 
       {errors.length > 0 && (
-        <div role="alert" className="mt-5 flex gap-3 rounded-2xl border-2 border-stamp/40 bg-stamp-soft p-4 text-sm">
+        <div
+          ref={errorRef}
+          role="alert"
+          tabIndex={-1}
+          className="mt-5 flex scroll-mt-6 gap-3 rounded-2xl border-2 border-stamp/40 bg-stamp-soft p-4 text-sm outline-none focus-visible:outline-3 focus-visible:outline-stamp"
+        >
           <TriangleAlert className="size-5 shrink-0 text-stamp" aria-hidden />
           <div className="space-y-2">
             {errors.map((e) => (

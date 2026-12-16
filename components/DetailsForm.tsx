@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Info, ScanSearch, TriangleAlert } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Info, ScanSearch, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, parseTypedAmount } from "@/lib/money";
@@ -63,6 +63,11 @@ function FoundReliefs({ found, off, onToggle, t }: { found: FoundGroup[]; off: s
                           className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira"
                         />
                         <span className="min-w-0 flex-1">
+                          {g.likely && (
+                            <span className="mb-0.5 inline-block rounded-full bg-amber-soft px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-amber">
+                              {t("Looks like rent — is it?")}
+                            </span>
+                          )}
                           <span className={`block font-mono text-sm break-words ${on ? "" : "text-ink-3 line-through"}`}>{g.label}</span>
                           <span className="block text-xs text-ink-3">
                             {g.lines.length === 1
@@ -139,11 +144,78 @@ function MoneyField({
   );
 }
 
+type Salary = { count: number; total: number; estimate: number };
+
+/** Salary usually lands after the employer took PAYE. Ask, and credit what was taken. */
+function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; details: Details; onChange: (d: Details) => void; t: T }) {
+  const answer = details.payeAnswer ?? null;
+  const pick = (a: "yes" | "no") =>
+    onChange({ ...details, payeAnswer: a, payeAnnual: a === "yes" ? details.payeAnnual || salary.estimate : 0 });
+  return (
+    <section aria-labelledby="paye" className="rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-soft text-amber">
+          <BriefcaseBusiness className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h2 id="paye" className="font-display text-lg leading-tight font-bold">
+            {t("Did your employer already take tax (PAYE) from this salary?")}
+          </h2>
+          <p className="text-sm text-ink-2">
+            {salary.count === 1
+              ? t("We found 1 salary payment ({amount}).", { amount: naira(salary.total) })
+              : t("We found {n} salary payments ({amount}).", { n: salary.count, amount: naira(salary.total) })}{" "}
+            {t("Tax your employer already paid for you is taken off what you still owe.")}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t("Did your employer already take tax (PAYE) from this salary?")}>
+        {(
+          [
+            ["yes", t("Yes, PAYE was taken")],
+            ["no", t("No / not sure")],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={answer === key}
+            onClick={() => pick(key)}
+            className={`min-h-11 cursor-pointer rounded-xl border-2 px-2 text-sm font-semibold transition-colors ${
+              answer === key ? "border-ink bg-ink text-receipt" : "border-ink/20 hover:border-ink"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {answer === "yes" ? (
+        <div className="mt-4">
+          <MoneyField
+            label={t("PAYE taken in 2026")}
+            suffix={t("per year")}
+            value={details.payeAnnual ?? 0}
+            onChange={(n) => onChange({ ...details, payeAnnual: n })}
+            hint={t("Our estimate from the salary that landed: {amount}. Use the total on your payslips if you have them.", { amount: naira(salary.estimate) })}
+          />
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-ink-3">
+          {answer === "no"
+            ? t("Nothing is taken off. Paid by a company abroad? They usually don't take Nigerian PAYE, so No is right.")
+            : t("Not answered yet: we take nothing off, to be safe.")}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function DetailsForm({
   details,
   period,
   found,
   foundOff,
+  salary,
   onToggleFound,
   onChange,
   onBack,
@@ -153,6 +225,7 @@ export default function DetailsForm({
   period: StatementPeriod | null;
   found: FoundGroup[];
   foundOff: string[];
+  salary: Salary;
   onToggleFound: (key: string, on: boolean) => void;
   onChange: (d: Details) => void;
   onBack: () => void;
@@ -168,6 +241,8 @@ export default function DetailsForm({
   return (
     <div className="animate-rise space-y-6">
       <TopBar onBack={onBack} step={3} title={t("Rent & reliefs")} />
+
+      {salary.count > 0 && <PayeQuestion salary={salary} details={details} onChange={onChange} t={t} />}
 
       {found.length > 0 && <FoundReliefs found={found} off={foundOff} onToggle={onToggleFound} t={t} />}
 
@@ -252,6 +327,15 @@ export default function DetailsForm({
             value={details.mortgageInterestAnnual}
             onChange={(n) => set("mortgageInterestAnnual", n)}
           />
+          {salary.count === 0 && (
+            <MoneyField
+              label={t("Tax your employer already took from your salary (PAYE)")}
+              suffix={t("per year")}
+              value={details.payeAnnual ?? 0}
+              onChange={(n) => onChange({ ...details, payeAnswer: n > 0 ? "yes" : null, payeAnnual: n })}
+              hint={t("From your payslips. It is added back to your income and taken off what you still owe.")}
+            />
+          )}
           {details.annualRent > 0 && details.mortgageInterestAnnual > 0 && (
             <p role="note" className="flex gap-2 rounded-xl bg-amber-soft p-3 text-sm text-amber">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
