@@ -164,7 +164,6 @@ export const PIDGIN: Record<string, string> = {
   "incl. {amount} you didn't confirm, counted to be safe": "including {amount} wey you never confirm, we count am to dey safe",
   "None added": "You never add any",
   "You owe ₦0, but you still need to file.": "You no owe anything, but you still need to file.",
-  "Effective rate {rate} · set aside": "Effective rate {rate} · keep aside",
   "of what came in counts.": "of wetin enter dey count.",
   "Your year, line by line": "How your year take waka",
   "Your tax-free ₦800k ran out on {date}.": "Your tax-free ₦800k finish on {date}.",
@@ -182,7 +181,6 @@ export const PIDGIN: Record<string, string> = {
   "More work comes in before 31 December?": "More work come before 31 December?",
   "You keep": "Wetin you keep",
   "Your next ₦1,000 is taxed at {rate}. Slide to try a bigger year.": "Your next ₦1,000 go carry {rate} tax. Slide am make you try bigger year.",
-  "Your top band would be {rate}, so set aside {month} a month instead.": "Your top band go be {rate}, so dey keep {month} aside every month instead.",
   "The \"every transfer is taxed\" myth": "The \"every transfer get tax\" lie",
   "Would have cost you": "For don cost you",
   "Would have cost {who}": "For don cost {who}",
@@ -207,7 +205,6 @@ export const PIDGIN: Record<string, string> = {
   "File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0.":
     "File your {year} self-assessment return with {irs} before 31 March 2027, even if you no owe anything.",
   "Nothing to pay this year. Check again if your income grows.": "Nothing to pay this year. Check again if your money increase.",
-  "Pay {tax} before the deadline, and set aside {month} a month from January.": "Pay {tax} before the deadline, and dey keep {month} aside every month from January.",
   "Paid in USD/GBP? Earnings still sitting in Payoneer, Grey, or Wise wallets count too (converted at the official CBN rate on the date received). Add that wallet's statement as another account, and the withdrawals to your bank are matched instead of counted twice.":
     "Dem pay you for USD/GBP? Money wey still dey your Payoneer, Grey or Wise wallet still count (convert am with the official CBN rate for the day e enter). Add that wallet statement as another account, and the money wey you withdraw go your bank go match, instead of to count two times.",
   "Estimate only, not tax advice. Bands and reliefs from": "Na estimate, no be tax advice. Bands and reliefs from",
@@ -215,4 +212,34 @@ export const PIDGIN: Record<string, string> = {
     "(dem check am 29 May 2026). Government don talk say finance law go correct mistakes for the new acts, so check again before you file.",
   "Start over": "Start again",
   "Edit reliefs": "Change reliefs",
+
+  // PAYE, rent and saving to the deadline
+  "Looks like rent — is it?": "E be like rent — na rent?",
+  "Did your employer already take tax (PAYE) from this salary?": "Your office don already remove tax (PAYE) from this salary?",
+  "We found 1 salary payment ({amount}).": "We see 1 salary payment ({amount}).",
+  "We found {n} salary payments ({amount}).": "We see {n} salary payments ({amount}).",
+  "Tax your employer already paid for you is taken off what you still owe.": "Tax wey your office don pay for you, we go remove am from wetin you still owe.",
+  "Yes, PAYE was taken": "Yes, dem don remove PAYE",
+  "No / not sure": "No / I no sure",
+  "PAYE taken in 2026": "PAYE wey dem remove for 2026",
+  "Our estimate from the salary that landed: {amount}. Use the total on your payslips if you have them.":
+    "Our estimate from the salary wey land: {amount}. If you get your payslips, use the total wey dey there.",
+  "Nothing is taken off. Paid by a company abroad? They usually don't take Nigerian PAYE, so No is right.":
+    "We no remove anything. Na company abroad dey pay you? Dem no dey usually remove Nigerian PAYE, so No na the correct answer.",
+  "Not answered yet: we take nothing off, to be safe.": "You never answer: we no remove anything, to dey safe.",
+  "Tax your employer already took from your salary (PAYE)": "Tax wey your office don remove from your salary (PAYE)",
+  "From your payslips. It is added back to your income and taken off what you still owe.":
+    "From your payslips. We go add am back to your income, then remove am from wetin you still owe.",
+  "Already taken as PAYE": "Dem don take am as PAYE",
+  "Left to pay for {year}": "Wetin remain to pay for {year}",
+  "PAYE covered it, with {amount} to spare: you may get that back when you file.": "PAYE don cover am, plus {amount} extra: you fit collect that one back when you file.",
+  "PAYE covered it. You still need to file.": "PAYE don cover am. You still need to file.",
+  "Set aside": "Keep aside",
+  "{n} months to 31 Mar": "{n} months remain till 31 Mar",
+  "The deadline has passed: pay it as soon as you can.": "Deadline don pass: pay am as soon as you fit.",
+  "Pay it all this month, before 31 March.": "Pay everything this month, before 31 March.",
+  "Set aside {month} a month for the {n} months left ({from} – {to}).": "Dey keep {month} aside every month for the {n} months wey remain ({from} – {to}).",
+  "Pay {tax} by 31 March 2027.": "Pay {tax} before 31 March 2027.",
+  "Your top band would be {rate}, so set aside {month} a month until 31 March instead.": "Your top band go be {rate}, so dey keep {month} aside every month till 31 March instead.",
+  "Your top band would be {rate}.": "Your top band go be {rate}.",
 };
