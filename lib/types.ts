@@ -104,6 +104,8 @@ export interface Details {
   cryptoCostAnnual?: number;
   /** Years the rent payment covers (landlords often take 1–2 years upfront). Relief is on one year's rent. Default 1. */
   rentYears?: number;
+  /** True once the state came from the user or a sample's preset; false means Lagos is only our guess. */
+  stateConfirmed?: boolean;
 }
 
 export interface TaxInput {

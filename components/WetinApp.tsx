@@ -265,7 +265,7 @@ export default function WetinApp() {
         setFoundOff(off);
         setFurthest("sort");
         setDetails(
-          applyFound({ ...DEFAULT_DETAILS, projectToFullYear: project, ...preset }, foundNow, (k) => !off.includes(k)),
+          applyFound({ ...DEFAULT_DETAILS, projectToFullYear: project, ...preset, stateConfirmed: !!preset?.state }, foundNow, (k) => !off.includes(k)),
         );
       } else {
         // New "looks like rent" groups start unticked when a payment that says rent exists.
@@ -417,6 +417,7 @@ export default function WetinApp() {
           accounts={accounts.map((a) => a.label)}
           onBack={back}
           onLoaded={(loads, preset) => loadStatements(loads, addMode, preset)}
+          onResume={txns.length ? () => go("sort") : undefined}
         />
       )}
       {view === "sort" && analysis && (

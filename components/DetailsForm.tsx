@@ -352,7 +352,7 @@ export default function DetailsForm({
         <select
           id={stateId}
           value={details.state}
-          onChange={(e) => set("state", e.target.value)}
+          onChange={(e) => onChange({ ...details, state: e.target.value as Details["state"], stateConfirmed: true })}
           className="mt-2 min-h-12 w-full cursor-pointer rounded-xl border-2 border-ink/20 bg-receipt px-3 font-semibold focus:border-naira focus:outline-none"
         >
           {STATES.map((s) => (
@@ -361,6 +361,11 @@ export default function DetailsForm({
             </option>
           ))}
         </select>
+        {details.stateConfirmed === false && (
+          <p className="mt-1.5 rounded-lg bg-amber-soft px-2.5 py-1.5 text-sm text-amber">
+            {t("We guessed {state}. Pick the state you live in: the checklist and filing portal follow it.", { state: STATES.find((x) => x.code === details.state)?.name ?? details.state })}
+          </p>
+        )}
       </div>
 
       <MoneyField
@@ -374,7 +379,7 @@ export default function DetailsForm({
       {details.annualRent > 0 && (
         // Landlords in Nigeria often take one or two years upfront: the relief is on one year's rent.
         <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={t("How many years does this rent cover?")}>
-          <span className="text-ink-2">{t("This rent covers")}</span>
+          <span className="w-full text-ink-2 sm:w-auto">{t("This rent covers")}</span>
           {[1, 2, 3].map((n) => (
             <button
               key={n}
