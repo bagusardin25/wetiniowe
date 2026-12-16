@@ -148,7 +148,10 @@ export default function ComputationSheet({
               </div>
               <div className="flex justify-between gap-2 border-b border-ink/10 py-1">
                 <dt className="text-ink-3">{en("Statements included")}</dt>
-                <dd className="font-semibold text-right">{accounts.length ? accounts.join(", ") : en("Pasted alerts")}</dd>
+                <dd className="font-semibold text-right">
+                  {accounts.length ? accounts.join(", ") : en("Pasted alerts")}
+                  {sample ? ` ${en("(sample, fictional)")}` : ""}
+                </dd>
               </div>
             </dl>
           </header>
@@ -254,7 +257,7 @@ export default function ComputationSheet({
 
             {e.grossIncome > 0 && (
               <p className="mt-2 text-xs text-ink-2">
-                {en("Reference (pre-2026 PITA): tax on the same gross income would have been {old} (CRA {cra}).", {
+                {en("Reference (pre-2026 PITA): on the same income and deductions, tax would have been {old} (CRA {cra}).", {
                   old: naira(e.oldLaw.totalTax),
                   cra: naira(e.oldLaw.cra),
                 })}

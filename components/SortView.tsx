@@ -103,14 +103,14 @@ function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
 function SummaryStrip({ t, tr }: { t: Totals; tr: T }) {
   const pct = (n: number) => (t.inflow ? (n / t.inflow) * 100 : 0);
   return (
-    <div className="border-b-2 border-ink/10 bg-paper/95 px-4 pt-2 pb-2 backdrop-blur sm:px-6">
-      <p className="flex items-baseline justify-between gap-2 font-mono text-sm">
-        <span className="tabular-nums">
+    <div className="border-b-2 border-ink/10 bg-paper px-4 pt-2 pb-2 shadow-[0_6px_12px_-8px_rgb(22_19_15/0.25)] sm:px-6">
+      <p className="flex items-baseline justify-between gap-2 font-mono text-sm whitespace-nowrap">
+        <span className="min-w-0 truncate tabular-nums">
           {nairaShort(t.inflow)} <span className="text-ink-3">→</span>{" "}
           <b className="text-naira">{nairaShort(t.income + t.unsure)}</b> <span className="font-sans text-xs text-ink-2">{tr("income")}</span>
         </span>
         {t.counts.unsure > 0 ? (
-          <span className="text-xs text-amber tabular-nums">{tr("{n} to confirm ({amount})", { n: t.counts.unsure, amount: nairaShort(t.unsure) })}</span>
+          <span className="shrink-0 text-xs text-amber tabular-nums">{tr("{n} to confirm", { n: t.counts.unsure })}</span>
         ) : (
           <span className="text-xs text-naira">{tr("all sorted")}</span>
         )}
@@ -338,13 +338,13 @@ export default function SortView({
           </button>
         </div>
   );
-  // Phones: fixed at the top, clear of the cards and the sticky Next button.
+  // Phones: fixed near the top, below the back button, step title and language switch, clear of the sticky Next button.
   // Desktop: over the summary in the sticky sidebar, so it never sits on the list or on a button.
   const toastBar = (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex justify-center px-4 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-40 flex justify-center px-4 lg:hidden"
     >
       {toastCard}
     </div>

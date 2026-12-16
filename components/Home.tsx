@@ -165,6 +165,15 @@ export default function Home({
             "Since January, people dey fear say every transfer go get tax. It won't. Drop your bank statement and see which money Nigeria's new tax law actually counts, and what you owe for 2026.",
           )}
         </p>
+        {/* Laptops with short screens: a way in before the fold (phones reach the samples right below). */}
+        <div className="enter mt-5 hidden flex-wrap gap-3 lg:flex" style={stagger(1, 600)}>
+          <Button onClick={() => onSample(personaParse(PERSONAS[0]), { kind: "sample", persona: PERSONAS[0] }, PERSONAS[0].details)}>
+            {t("Try {name}'s statement", { name: PERSONAS[0].name })} <ArrowRight className="size-5" aria-hidden />
+          </Button>
+          <Button variant="secondary" onClick={onOwn}>
+            {t("Use my own statement")}
+          </Button>
+        </div>
         <dl className="mt-6 grid grid-cols-3 gap-2 text-center">
           {[
             ["1 Jan 2026", "new tax law in force"],

@@ -177,6 +177,7 @@ export default function Receipt({
   onRemember,
   onBack,
   onStartOver,
+  mixedSample = false,
 }: {
   txns: ClassifiedTxn[];
   details: Details;
@@ -189,6 +190,8 @@ export default function Receipt({
   onRemember: (on: boolean) => void;
   onBack: () => void;
   onStartOver: () => void;
+  /** Some statements are samples and some are the user's own. */
+  mixedSample?: boolean;
 }) {
   const { t, lang } = useT();
   const e = useMemo(() => estimate(txns, details, period), [txns, details, period]);
@@ -234,7 +237,7 @@ export default function Receipt({
   // Downloads happen quietly in some browsers: say what was saved.
   const [saved, setSaved] = useState<string | null>(null);
   const credits = e.paye + e.wht;
-  const isSample = source?.kind === "sample" || (source?.kind === "file" && !!source.sample);
+  const isSample = mixedSample || source?.kind === "sample" || (source?.kind === "file" && !!source.sample);
   const salaryOnly = e.paye > 0 && e.counted > 0 && salaryLines(txns).reduce((s, x) => s + x.amount, 0) >= e.counted;
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -346,7 +349,11 @@ export default function Receipt({
     <div className="animate-page">
       <TopBar onBack={onBack} step={4} title={t("Your tax receipt")} />
 
-      {(source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
+      {mixedSample ? (
+        <p className="mb-3 flex items-center gap-2 text-sm text-ink-2">
+          <SampleTag /> {t("Some of these statements are samples made up for this demo.")}
+        </p>
+      ) : (source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
         <p className="mb-3 flex items-center gap-2 text-sm text-ink-2">
           <SampleTag />{" "}
           {source.kind === "sample"
@@ -623,7 +630,6 @@ export default function Receipt({
               ))}
             </ul>
           </section>
-          <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
           {/* The deeper story of the year: open on desktop, one tap away on a phone. */}
           <section aria-labelledby="more-year" className="space-y-6">
             <button
@@ -637,11 +643,12 @@ export default function Receipt({
                 <span id="more-year" className="block font-display text-lg font-bold">
                   {t("More about your year")}
                 </span>
-                <span className="block text-sm text-ink-2">{t("When tax started, what if you earn more, old law vs 2026")}</span>
+                <span className="block text-sm text-ink-2">{t("The transfer myth, when tax started, what if you earn more, old law vs 2026")}</span>
               </span>
               <ChevronDown className={`size-5 shrink-0 transition-transform ${moreYear ? "rotate-180" : ""}`} aria-hidden />
             </button>
             <div id="more-year-body" className={moreYear ? "space-y-6" : "hidden space-y-6 lg:block"}>
+              <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
               <BandTimeline
                 txns={txns}
                 reliefs={r.reliefs.total}
