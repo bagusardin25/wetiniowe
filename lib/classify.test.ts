@@ -54,6 +54,26 @@ describe("classifyByRules", () => {
     expect(t("PAYMENT FOR WEDDING SHOOT")).toMatchObject({ category: "income", reason: "client_payment" });
     expect(t("TRF FROM DADDY SCHOOL FEES SUPPORT")).toMatchObject({ category: "not_income", reason: "family_support" });
   });
+
+  it.each([
+    "TRF FROM EMEKA NWOSU FOR WEBSITE BUILD",
+    "NIP CR/MOBILE/AMAKA EZE/PHOTO SHOOT DEPOSIT",
+    "NIP FRM TUNDE AKANDE-COPYWRITING",
+    "TRF FROM: NNEKA OBI|VIDEO EDIT",
+    "thumbnail designs x4",
+    "TRF FROM BISI - BRANDING BALANCE",
+    "VOICE OVER FOR RADIO JINGLE",
+    "SOCIAL MEDIA MGT NOV",
+    "TRF FROM KUNLE FOR UI/UX",
+  ])("reads the work in %s as income", (n) => {
+    expect(t(n)).toMatchObject({ category: "income", reason: "client_payment" });
+  });
+
+  it("reads a payment from a production or solutions company as income, but not a family member's", () => {
+    expect(t("INTERBANK CREDIT - FROM YEMI ALADE PRODUCTIONS")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("TRF FROM BRIGHT SOLUTIONS")).toMatchObject({ category: "income" });
+    expect(t("TRF FROM MUMMY FOR LESSONS")).toMatchObject({ category: "not_income", reason: "family_support" });
+  });
 });
 
 describe("similarKey / groupBySender", () => {
