@@ -176,8 +176,8 @@ export default function TaxBreakdown({
                 {b.bw >= 24 && (
                   <text
                     x={b.x + b.bw / 2}
-                    y={b.rate === 0 ? PAD.t + h - 7 : ypx(b.rate) + 12}
-                    fontSize="9.5"
+                    y={b.rate === 0 ? PAD.t + h - 7 : PAD.t + h - 6}
+                    fontSize="11"
                     fontWeight="700"
                     textAnchor="middle"
                     fill={b.rate >= 0.21 ? "var(--color-receipt)" : "var(--color-ink)"}
@@ -189,14 +189,14 @@ export default function TaxBreakdown({
             ))}
             {eff > 0 && (
               <g>
-                <line x1={PAD.l} x2={W - PAD.r} y1={ypx(eff)} y2={ypx(eff)} stroke="var(--color-ink)" strokeDasharray="4 3" strokeWidth="1" />
-                <text x={PAD.l + 2} y={ypx(eff) - 3} fontSize="8.5" fill="var(--color-ink-2)" stroke="var(--color-receipt)" strokeWidth={3} paintOrder="stroke">
-                  {t("average {rate} of taxable income", { rate: percent(eff) })}
-                </text>
+                <line x1={PAD.l} x2={W - PAD.r} y1={ypx(eff)} y2={ypx(eff)} stroke="var(--color-ink)" strokeDasharray="4 3" strokeWidth="1.25" />
               </g>
             )}
           </svg>
-          <p className="mt-1 text-xs text-ink-3">{t("Width is the income in each band, height its rate: each block's area is the tax on that slice.")}</p>
+          <p className="mt-1 text-xs text-ink-3">
+            {t("Width is the income in each band, height its rate: each block's area is the tax on that slice.")}{" "}
+            {eff > 0 && t("Dashed line: your average, {rate} of taxable income.", { rate: percent(eff) })}
+          </p>
           <dl className="mt-3 text-sm">
             {blocks.map((b) => (
               <div key={b.label} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-dotted border-line py-1.5">
