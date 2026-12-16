@@ -33,7 +33,9 @@ export function taxPackCSV(e: Estimate, txns: ClassifiedTxn[], found: FoundGroup
     row(["Reliefs", r.reliefs.total]),
     row(["Taxable income", r.taxableIncome]),
     row(["Tax for the year", r.totalTax]),
-    ...(e.paye ? [row(["PAYE already taken by employer", e.paye]), row(["Left to pay", e.toPay])] : []),
+    ...(e.paye ? [row(["PAYE already taken by employer", e.paye])] : []),
+    ...(e.wht ? [row(["Withholding tax credit", e.wht])] : []),
+    ...(e.paye || e.wht ? [row(["Left to pay", e.toPay])] : []),
     row(["Filing deadline", FILING_DEADLINE]),
     "",
     row(["Date", "Account", "Narration", "Amount (NGN)", "Label", "Reason", "Decided by", "Why"]),
@@ -88,13 +90,13 @@ export function deadlineICS(opts: { irs: string; taxDue: number; setAside: numbe
 }
 
 /** wa.me link with a message that never includes naira amounts when the user hid them. */
-export function whatsappShareUrl(opts: { countsShare: number; mythCost: number; hideAmounts: boolean; site: string }): string {
+export function whatsappShareUrl(opts: { countsShare: number; mythCost: number; hideAmounts: boolean; site: string; pidgin?: boolean }): string {
   const pct = `${Math.round(opts.countsShare * 100)}%`;
-  const myth =
-    !opts.hideAmounts && opts.mythCost > 0
-      ? ` The "every transfer is taxed" myth would have cost me ₦${Math.round(opts.mythCost).toLocaleString("en-NG")}.`
-      : "";
-  const text = `My inflow no be my income: only ${pct} of the money that entered my account counts for 2026 tax.${myth} Check yours before 31 March 2027: https://${opts.site}`;
+  const amount = `₦${Math.round(opts.mythCost).toLocaleString("en-NG")}`;
+  const showMyth = !opts.hideAmounts && opts.mythCost > 0;
+  const text = opts.pidgin
+    ? `My inflow no be my income: na only ${pct} of the money wey enter my account dey count for 2026 tax.${showMyth ? ` The "every transfer get tax" lie for don cost me ${amount}.` : ""} Check your own before 31 March 2027: https://${opts.site}`
+    : `My inflow no be my income: only ${pct} of the money that entered my account counts for 2026 tax.${showMyth ? ` The "every transfer is taxed" myth would have cost me ${amount}.` : ""} Check yours before 31 March 2027: https://${opts.site}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
