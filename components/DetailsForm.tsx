@@ -77,7 +77,7 @@ export default function DetailsForm({
 
   return (
     <div className="animate-rise space-y-6">
-      <TopBar onBack={onBack} step="Step 3 of 4" title="Rent & reliefs" />
+      <TopBar onBack={onBack} step={3} title="Rent & reliefs" />
 
       <fieldset>
         <legend className="font-semibold">Where do you live?</legend>
@@ -194,9 +194,11 @@ export default function DetailsForm({
         </div>
       )}
 
-      <Button className="w-full" onClick={onNext}>
-        Print my tax receipt <ArrowRight className="size-5" aria-hidden />
-      </Button>
+      <div className="sticky bottom-0 z-10 -mx-4 bg-linear-to-t from-paper from-70% to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
+        <Button className="w-full" onClick={onNext}>
+          Print my tax receipt <ArrowRight className="size-5" aria-hidden />
+        </Button>
+      </div>
     </div>
   );
 }

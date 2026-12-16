@@ -30,21 +30,48 @@ export function Button({
   );
 }
 
-export function TopBar({ onBack, step, title }: { onBack: () => void; step?: string; title: string }) {
+const STEPS = ["Add", "Sort", "Reliefs", "Receipt"] as const;
+
+export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 | 2 | 3 | 4; title: string }) {
   return (
-    <header className="flex items-center gap-3 py-4">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Go back"
-        className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-ink bg-receipt hover:bg-paper-2"
-      >
-        <ArrowLeft className="size-5" aria-hidden />
-      </button>
-      <div className="min-w-0">
-        {step && <p className="font-mono text-xs uppercase tracking-wider text-ink-3">{step}</p>}
-        <h1 className="truncate font-display text-xl font-bold leading-tight">{title}</h1>
+    <header className="py-4">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Go back"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-ink bg-receipt transition-colors hover:bg-paper-2"
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </button>
+        <div className="min-w-0 flex-1">
+          {step && (
+            <p className="font-mono text-xs uppercase tracking-wider text-ink-3">
+              Step {step} of {STEPS.length}
+            </p>
+          )}
+          <h1 className="truncate font-display text-xl font-bold leading-tight">{title}</h1>
+        </div>
       </div>
+      {step && (
+        <ol aria-label="Progress" className="mt-3 grid grid-cols-4 gap-1.5">
+          {STEPS.map((name, i) => (
+            <li key={name} aria-current={i + 1 === step ? "step" : undefined}>
+              <span
+                className={`block h-1.5 rounded-full transition-colors duration-300 ${i < step ? "bg-naira" : "bg-ink/10"}`}
+                aria-hidden
+              />
+              <span
+                className={`mt-1 block text-[0.7rem] font-semibold ${
+                  i + 1 === step ? "text-ink" : i < step ? "text-naira" : "text-ink-3"
+                }`}
+              >
+                {name}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </header>
   );
 }

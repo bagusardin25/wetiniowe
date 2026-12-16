@@ -100,7 +100,7 @@ export default function AddStatement({
 
   return (
     <div className="animate-rise">
-      <TopBar onBack={onBack} step="Step 1 of 4" title="Add your statement" />
+      <TopBar onBack={onBack} step={1} title="Add your statement" />
 
       <div role="tablist" aria-label="How to add your statement" className="grid grid-cols-2 gap-2 rounded-2xl bg-paper-2 p-1.5">
         {(
