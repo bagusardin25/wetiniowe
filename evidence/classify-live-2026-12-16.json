@@ -1,0 +1,104 @@
+{
+  "what": "Live call to POST /api/classify (local dev server) with Claude Haiku 5.5",
+  "date": "2026-12-16",
+  "model": "claude-haiku-5-5",
+  "http_status": 200,
+  "latency_seconds": 3.55956,
+  "usage_from_server_log": {
+    "input_tokens": 1332,
+    "output_tokens": 478,
+    "estimated_cost_usd": 0.000372
+  },
+  "request": {
+    "items": [
+      {
+        "id": "t1",
+        "narration": "NIP/ZENITH/BELLO AISHA/LOGO WORK",
+        "amount": 85000
+      },
+      {
+        "id": "t2",
+        "narration": "TRF/OLA/THANKS FOR THE FLYER",
+        "amount": 40000
+      },
+      {
+        "id": "t3",
+        "narration": "TRF/EMEKA/PAYBACK WHAT I OWE YOU",
+        "amount": 70000
+      },
+      {
+        "id": "t4",
+        "narration": "TRF FROM IBRAHIM MUSA",
+        "amount": 60000
+      },
+      {
+        "id": "t5",
+        "narration": "GIFT FROM BEAUTYHAUS VENTURES",
+        "amount": 350000
+      },
+      {
+        "id": "t6",
+        "narration": "MOB/UNCLE MIKE/XMAS",
+        "amount": 50000
+      },
+      {
+        "id": "t7",
+        "narration": "NIP/GTB/FUNKE/MAKEUP SHOOT",
+        "amount": 65000
+      }
+    ]
+  },
+  "response": {
+    "results": [
+      {
+        "id": "t1",
+        "category": "income",
+        "reason": "client_payment",
+        "confidence": 0.95,
+        "explanation": "The narration 'LOGO WORK' points to a design job you were paid for, so this counts as income."
+      },
+      {
+        "id": "t2",
+        "category": "income",
+        "reason": "client_payment",
+        "confidence": 0.9,
+        "explanation": "'Thanks for the flyer' means someone paid you for a flyer you made, which is income."
+      },
+      {
+        "id": "t3",
+        "category": "not_income",
+        "reason": "loan",
+        "confidence": 0.93,
+        "explanation": "Someone paying back money you lent them is a return of your own funds, not earnings."
+      },
+      {
+        "id": "t4",
+        "category": "unsure",
+        "reason": "unknown",
+        "confidence": 0.3,
+        "explanation": "Only a person's name is shown, so we can't tell if this was payment for work or a personal transfer."
+      },
+      {
+        "id": "t5",
+        "category": "income",
+        "reason": "client_payment",
+        "confidence": 0.88,
+        "explanation": "Even though it's labelled a gift, money from a business like BeautyHaus Ventures is usually payment for your services."
+      },
+      {
+        "id": "t6",
+        "category": "not_income",
+        "reason": "family_support",
+        "confidence": 0.9,
+        "explanation": "A Christmas gift from an uncle is a personal festive gift, not payment for work."
+      },
+      {
+        "id": "t7",
+        "category": "income",
+        "reason": "client_payment",
+        "confidence": 0.92,
+        "explanation": "'Makeup shoot' shows you were paid for a service you delivered, so this is income."
+      }
+    ]
+  }
+}

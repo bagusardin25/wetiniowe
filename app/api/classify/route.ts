@@ -50,6 +50,9 @@ export async function POST(request: Request) {
       messages: [{ role: "user", content: buildUserMessage(parsed.items) }],
     });
 
+    console.info(
+      `classify: ${parsed.items.length} lines, ${response.usage.input_tokens} in / ${response.usage.output_tokens} out tokens, stop=${response.stop_reason}`,
+    );
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
       return json(sanitizeResults(parsed.items, null));
     }

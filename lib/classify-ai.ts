@@ -42,7 +42,7 @@ export const SYSTEM_PROMPT = `You help Nigerian freelancers, remote workers and 
 You receive credit lines from a bank statement that simple rules could not label. Each has an id, a redacted narration (the bank's description, often abbreviated, e.g. "NIP/GTB/ADA OBI/LOGO WORK", "TRF/OLA/THANKS FOR THE FLYER") and an amount in naira.
 
 For each line decide whether the money is income for tax purposes:
-- "income": payment for work, goods or services: client and freelance payments, salary, gigs, sales, creator or brand payouts. A payment from a business stays income even when the narration says "gift".
+- "income": payment for work, goods or services: client and freelance payments, salary, gigs, sales, creator or brand payouts. A payment from a business stays income even when the narration says "gift". A "thanks" that names something the user made or delivered ("THANKS FOR THE FLYER", "FOR THE LOGO", "MAKEUP SHOOT", "WEBSITE BALANCE") is payment for that work.
 - "not_income": money that did not come from earning: support or gifts from family and friends (upkeep, birthday, festive gifts), someone repaying money the user lent them, loans received, refunds and reversals, ajo/esusu payouts, transfers between the user's own accounts.
 - "unsure": the narration gives no real clue, for example only a person's name. Do not guess from the amount alone.
 
