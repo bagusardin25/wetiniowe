@@ -182,7 +182,7 @@ export default function AddStatement({
   }
 
   return (
-    <div className="animate-rise">
+    <div className="animate-page">
       <TopBar onBack={onBack} step={1} title={another ? t("Add another account") : t("Add your statement")} />
 
       {another && (

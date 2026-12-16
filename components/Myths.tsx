@@ -24,21 +24,37 @@ const MYTHS = [
   },
 ];
 
+import type { CSSProperties } from "react";
+import { Reveal } from "./Reveal";
+
+const delay = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
+
 export default function Myths() {
   return (
     <section aria-labelledby="myths" className="mt-12">
-      <h2 id="myths" className="scroll-mt-6 font-display text-2xl font-bold">
-        Wetin be true?
-      </h2>
+      <Reveal>
+        <h2 id="myths" className="scroll-mt-6 font-display text-2xl font-bold">
+          Wetin be true?
+        </h2>
+      </Reveal>
       <ul className="mt-4 grid gap-3 lg:grid-cols-2">
-        {MYTHS.map((m) => (
-          <li key={m.myth} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
+        {MYTHS.map((m, i) => (
+          <Reveal as="li" key={m.myth} i={i % 2} base={60} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
+            {/* The myth gets stamped, then crossed out by hand, then the fact is stamped. */}
             <p className="flex items-start gap-3">
-              <span className="stamp mt-0.5 text-stamp">Myth</span>
-              <span className="font-semibold line-through decoration-stamp/60 decoration-2">{m.myth}</span>
+              <span className="stamp stamp-in mt-0.5 text-stamp" style={delay(260)}>
+                Myth
+              </span>
+              <span className="font-semibold">
+                <span className="strike-draw" style={delay(520)}>
+                  {m.myth}
+                </span>
+              </span>
             </p>
             <p className="mt-3 flex items-start gap-3">
-              <span className="stamp mt-0.5 text-naira">Fact</span>
+              <span className="stamp stamp-in mt-0.5 text-naira" style={delay(900)}>
+                Fact
+              </span>
               <span className="text-ink-2">
                 {m.fact}{" "}
                 <a href={m.source.href} target="_blank" rel="noreferrer" className="whitespace-nowrap text-sm text-ink-3 underline">
@@ -46,7 +62,7 @@ export default function Myths() {
                 </a>
               </span>
             </p>
-          </li>
+          </Reveal>
         ))}
       </ul>
     </section>

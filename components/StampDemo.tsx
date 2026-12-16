@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { naira, nairaShort } from "@/lib/money";
 import type { Category } from "@/lib/types";
 import { AnimatedNumber, useReducedMotion } from "./motion";
@@ -23,12 +23,34 @@ export default function StampDemo() {
   const reduced = useReducedMotion();
   const [tick, setTick] = useState(0);
   const [brandChoice, setBrandChoice] = useState<Category>("unsure");
+  const [seen, setSeen] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+
+  // Start stamping when the demo is on screen (on phones it sits below the sample cards).
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      const id = setTimeout(() => setSeen(true), 0);
+      return () => clearTimeout(id);
+    }
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
-    if (reduced || tick >= LINES.length) return;
-    const id = setTimeout(() => setTick((t) => t + 1), STEP_MS);
+    if (reduced || !seen || tick >= LINES.length) return;
+    const id = setTimeout(() => setTick((t) => t + 1), tick === 0 ? 700 : STEP_MS);
     return () => clearTimeout(id);
-  }, [reduced, tick]);
+  }, [reduced, seen, tick]);
 
   const shown = reduced ? LINES.length : Math.min(tick, LINES.length);
   const finished = shown === LINES.length;
@@ -43,7 +65,7 @@ export default function StampDemo() {
   }
 
   return (
-    <figure className="receipt-shadow lg:rotate-[-1.5deg]" aria-label="Example: six inflows stamped as income, not income or ask me">
+    <figure ref={rootRef} className="receipt-shadow lg:rotate-[-1.5deg]" aria-label="Example: six inflows stamped as income, not income or ask me">
       <div className="receipt px-5 pt-8 pb-8 font-mono text-[0.8rem] sm:px-6">
         <div className="flex items-center justify-between text-[0.68rem] uppercase tracking-widest text-ink-3">
           <span>Example statement</span>

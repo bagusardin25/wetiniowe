@@ -6,6 +6,7 @@ import { naira, nairaShort, percent } from "@/lib/money";
 import { computeTax, PIT_BANDS } from "@/lib/tax";
 import type { Details } from "@/lib/types";
 import type { T } from "./i18n";
+import { Reveal } from "./Reveal";
 
 /** The rate on the next naira at this taxable income. */
 function topRate(taxable: number): number {
@@ -44,7 +45,7 @@ export default function WhatIf({
   const plan = savingPlan(Math.max(0, next.totalTax - paye), today);
 
   return (
-    <section aria-labelledby={`${id}-h`} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
+    <Reveal as="section" aria-labelledby={`${id}-h`} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("What if")}</p>
       <h2 id={`${id}-h`} className="mt-1 font-display text-xl leading-tight font-extrabold">
         {t("More work comes in before 31 December?")}
@@ -91,6 +92,6 @@ export default function WhatIf({
             ? t("Your top band would be {rate}, so set aside {month} a month until 31 March instead.", { rate: percent(rate, 0), month: naira(plan.perMonth) })
             : t("Your top band would be {rate}.", { rate: percent(rate, 0) })}
       </p>
-    </section>
+    </Reveal>
   );
 }

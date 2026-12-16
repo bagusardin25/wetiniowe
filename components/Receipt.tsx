@@ -15,6 +15,7 @@ import BandTimeline from "./BandTimeline";
 import { useT, type T } from "./i18n";
 import type { Source } from "./WetinApp";
 import WhatIf from "./WhatIf";
+import { Reveal, revealRef as revealTitle, useInView } from "./Reveal";
 import { useToday } from "./useToday";
 import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Button, SampleTag, TopBar } from "./ui";
@@ -35,9 +36,11 @@ function Line({ label, value, strong = false, tone }: { label: string; value: st
 function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax: number; cost: number; who: string; t: T }) {
   const reduced = useReducedMotion();
   const [settled, setSettled] = useState(false);
+  // On a phone this card sits below the receipt: play its numbers and bar when it scrolls in.
+  const [ref, inView] = useInView<HTMLElement>();
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !inView) return;
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => setSettled(true));
@@ -46,20 +49,20 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [reduced]);
+  }, [reduced, inView]);
 
   if (mythTax <= 0) return null;
   const realPct = Math.max(2, (realTax / mythTax) * 100);
   const barWidth = reduced || settled ? realPct : 100;
 
   return (
-    <section aria-labelledby="myth-cost" className="rounded-2xl border-2 border-ink bg-receipt p-5 shadow-[0_4px_0_0_var(--color-ink)]">
+    <section ref={ref} aria-labelledby="myth-cost" className="rounded-2xl border-2 border-ink bg-receipt p-5 shadow-[0_4px_0_0_var(--color-ink)]">
       <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("The \"every transfer is taxed\" myth")}</p>
       {cost > 0 ? (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
           {who === "you" ? t("Would have cost you") : t("Would have cost {who}", { who })}{" "}
           <span className="marker marker-draw" style={delayStyle(340)}>
-            <AnimatedNumber value={cost} from={0} format={naira} duration={680} delay={200} />
+            <AnimatedNumber value={inView || reduced ? cost : 0} from={0} format={naira} duration={680} delay={200} />
           </span>
         </h2>
       ) : (
@@ -79,7 +82,7 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
           <div className="flex justify-between gap-3">
             <dt>{t("What the law actually counts")}</dt>
             <dd className="font-mono font-bold text-naira">
-              <AnimatedNumber value={realTax} from={mythTax} format={naira} duration={760} delay={160} />
+              <AnimatedNumber value={inView || reduced ? realTax : mythTax} from={mythTax} format={naira} duration={760} delay={160} />
             </dd>
           </div>
           <div className="mt-1 h-3 overflow-hidden rounded-full bg-paper-2">
@@ -200,7 +203,7 @@ export default function Receipt({
   ];
 
   return (
-    <div className="animate-rise">
+    <div className="animate-page">
       <TopBar onBack={onBack} step={4} title={t("Your tax receipt")} />
 
       {(source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
@@ -218,7 +221,7 @@ export default function Receipt({
         <div>
           <div className="receipt-slot relative z-10 mx-3" aria-hidden />
           <div className="receipt-shadow -mt-2">
-            <article aria-label="Tax receipt" className="receipt animate-print px-5 pt-9 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
+            <article aria-label="Tax receipt" className="receipt animate-print relative px-5 pt-9 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
               <header className="receipt-line text-center" style={delayStyle(80)}>
                 <p className="font-display text-2xl font-extrabold tracking-tight">WetinIOwe</p>
                 <p className="text-xs uppercase tracking-widest">{t("Personal income tax · estimate")}</p>
@@ -318,6 +321,12 @@ export default function Receipt({
                   {t("Your inflow no be your income: only")} <b>{percent(e.countsShare, 0)}</b> {t("of what came in counts.")}
                 </p>
                 <div className="barcode mx-auto mt-5 w-3/4" aria-hidden />
+                {/* Once printed, the receipt gets its rubber stamp. */}
+                <span aria-hidden className="pointer-events-none absolute right-3 bottom-12 sm:right-5">
+                  <span className="stamp stamp-in text-[0.95rem] text-naira opacity-90" style={delayStyle(1250)}>
+                    <Check className="size-4" strokeWidth={3} /> {t("Sorted")}
+                  </span>
+                </span>
                 <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Estimate · not tax advice")}</p>
               </div>
             </article>
@@ -338,7 +347,7 @@ export default function Receipt({
         <div className="mt-6 space-y-6 lg:mt-0">
           <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
 
-          <div className="space-y-3">
+          <Reveal i={1} className="space-y-3">
             <Button className="w-full" onClick={share} disabled={sharing}>
               {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
               {sharing ? t("Making your card…") : t("Share my card")}
@@ -368,27 +377,29 @@ export default function Receipt({
             <p role="status" className="sr-only">
               {copied ? t("Figures copied") : ""}
             </p>
-          </div>
+          </Reveal>
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
-            <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
-            <span>
-              <span className="flex items-center gap-1.5 font-semibold">
-                <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this phone")}
+          <Reveal as="div" i={2}>
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
+              <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
+              <span>
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this phone")}
+                </span>
+                <span className="block text-ink-3">
+                  {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
+                </span>
               </span>
-              <span className="block text-ink-3">
-                {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
-              </span>
-            </span>
-          </label>
+            </label>
+          </Reveal>
 
           <section aria-labelledby="todo">
-            <h2 id="todo" className="font-display text-2xl font-bold">
+            <h2 id="todo" ref={revealTitle} className="reveal font-display text-2xl font-bold">
               {t("Before 31 March 2027")}
             </h2>
             <ul className="mt-4 space-y-2">
               {steps.map((s, i) => (
-                <li key={s}>
+                <Reveal as="li" key={s} i={i} step={70}>
                   <button
                     type="button"
                     aria-pressed={!!done[i]}
@@ -402,7 +413,7 @@ export default function Receipt({
                     )}
                     <span className={`transition-colors duration-200 ${done[i] ? "text-ink-3 line-through" : ""}`}>{s}</span>
                   </button>
-                </li>
+                </Reveal>
               ))}
             </ul>
           </section>

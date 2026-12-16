@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ArrowRight, Check, ChevronDown, Download, LoaderCircle, Plus, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { USE_MOCK } from "@/lib/api";
 import { groupBySender, groupLabel, similarKey, totalsOf, type Totals } from "@/lib/classify";
@@ -63,13 +63,13 @@ function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
           <p className="text-sm text-ink-2">{tr("Counts as income")}</p>
           <p className="font-mono text-2xl font-bold text-naira">
             <span className="marker">
-              <AnimatedNumber value={t.income + t.unsure} format={nairaShort} duration={300} />
+              <AnimatedNumber value={t.income + t.unsure} from={0} format={nairaShort} duration={900} delay={250} />
             </span>
           </p>
         </div>
       </div>
       <div
-        className="mt-3 flex h-3 overflow-hidden rounded-full bg-paper-2"
+        className="grow-x mt-3 flex h-3 overflow-hidden rounded-full bg-paper-2"
         role="img"
         aria-label={`Income ${Math.round(pct(t.income))}%, unsure ${Math.round(pct(t.unsure))}%, not income ${Math.round(pct(t.notIncome))}%`}
       >
@@ -160,6 +160,12 @@ export default function SortView({
   const [toast, setToast] = useState<Toast | null>(null);
   // Answered lines stay open, so the card keeps its height and nothing shifts under your thumb.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  // For the first moments on screen, rows rise in one after another and their stamps land in a cascade.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setIntro(false), 1800);
+    return () => clearTimeout(id);
+  }, []);
   const t = useMemo(() => totalsOf(txns), [txns]);
   const groups = useMemo(() => groupBySender(txns), [txns]);
 
@@ -295,7 +301,7 @@ export default function SortView({
   );
 
   return (
-    <div className="animate-rise">
+    <div className="animate-page">
       <TopBar onBack={onBack} step={2} title={tr("Sort what came in")} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
@@ -339,7 +345,7 @@ export default function SortView({
           </section>
 
           {ownTransfers > 0 && (
-            <p className="mt-3 flex items-start gap-2 rounded-xl bg-naira-soft px-3 py-2 text-sm text-naira-2 lg:mt-0">
+            <p className="enter mt-3 flex items-start gap-2 rounded-xl bg-naira-soft px-3 py-2 text-sm text-naira-2 lg:mt-0" style={{ "--base": "200ms" } as CSSProperties}>
               <ArrowLeftRight className="mt-0.5 size-4 shrink-0" aria-hidden />
               {tr(ownTransfers === 1 ? "1 transfer between your own accounts matched and stamped not income, so it isn't counted twice." : "{n} transfers between your own accounts matched and stamped not income, so they aren't counted twice.", { n: ownTransfers })}
             </p>
@@ -416,11 +422,16 @@ export default function SortView({
                     {filter === "unsure" ? tr("All sorted. Nothing left to confirm.") : tr("Nothing here.")}
                   </li>
                 )}
-                {rows.map((x) => {
+                {rows.map((x, idx) => {
+                  const cascade = intro && idx < 14;
                   const expanded = open === x.id || x.category === "unsure" || kept.has(x.id);
                   const checking = ai === "loading" && x.category === "unsure" && x.source !== "user";
                   return (
-                    <li key={x.id} className={`rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"}`}>
+                    <li
+                      key={x.id}
+                      className={`enter rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"} ${checking ? "ai-scan" : ""}`}
+                      style={{ "--i": Math.min(idx, 14), "--step": "45ms", "--base": "80ms" } as CSSProperties}
+                    >
                       <button
                         type="button"
                         aria-expanded={expanded}
@@ -438,7 +449,7 @@ export default function SortView({
                         <span className="flex shrink-0 flex-col items-end gap-1.5">
                           <span className="font-mono text-sm font-bold">{naira(x.amount)}</span>
                           <span className="inline-flex items-center gap-1.5">
-                            <Stamp category={x.category} animate={x.source !== "rule"} />
+                            <Stamp category={x.category} animate delay={cascade ? 320 + idx * 55 : undefined} />
                             {x.category !== "unsure" && (
                               <ChevronDown
                                 className={`size-4 text-ink-3 transition-transform ${expanded ? "rotate-180" : ""}`}
@@ -477,10 +488,14 @@ export default function SortView({
             </>
           ) : (
             <ul className="mt-3 space-y-2">
-              {groups.map((g) => {
+              {groups.map((g, gi) => {
                 const expanded = open === g.key;
                 return (
-                  <li key={g.key} className={`rounded-2xl border-2 bg-receipt ${g.category === "unsure" ? "border-amber/50" : "border-transparent"}`}>
+                  <li
+                    key={g.key}
+                    className={`enter rounded-2xl border-2 bg-receipt ${g.category === "unsure" ? "border-amber/50" : "border-transparent"}`}
+                    style={{ "--i": Math.min(gi, 12), "--step": "45ms" } as CSSProperties}
+                  >
                     <div className="flex items-start gap-3 p-3">
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-mono text-sm font-semibold break-words">{g.label}</p>
