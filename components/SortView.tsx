@@ -283,7 +283,10 @@ export default function SortView({
             </button>
           </>
         ) : (
-          <span>{source?.kind === "file" ? source.name : "Pasted alerts"}</span>
+          <>
+            {source?.kind === "file" && source.sample && <SampleTag />}
+            <span className="min-w-0 truncate">{source?.kind === "file" ? source.name : "Pasted alerts"}</span>
+          </>
         )}
         {period && (
           <span className="font-mono text-xs text-ink-3">

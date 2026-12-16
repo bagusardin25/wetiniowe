@@ -160,9 +160,9 @@ export default function Receipt({
     <div className="animate-rise">
       <TopBar onBack={onBack} step={4} title="Your tax receipt" />
 
-      {source?.kind === "sample" && (
+      {(source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
         <p className="mb-3 flex items-center gap-2 text-sm text-ink-2">
-          <SampleTag /> {source.persona.name}&apos;s statement is made up for this demo.
+          <SampleTag /> {source.kind === "sample" ? `${source.persona.name}'s statement` : "This statement"} is made up for this demo.
         </p>
       )}
 

@@ -12,7 +12,8 @@ import Receipt from "./Receipt";
 import SortView from "./SortView";
 
 export type Step = "home" | "add" | "sort" | "details" | "receipt";
-export type Source = { kind: "sample"; persona: Persona } | { kind: "file"; name: string } | { kind: "paste" };
+/** `sample` marks one of the fictional statement files from public/samples/. */
+export type Source = { kind: "sample"; persona: Persona } | { kind: "file"; name: string; sample?: boolean } | { kind: "paste" };
 export type AiStatus = "idle" | "loading" | "done" | "error";
 
 export const DEFAULT_DETAILS: Details = {
