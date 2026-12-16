@@ -34,13 +34,14 @@ export function Button({
 const STEPS = ["Add", "Sort", "Reliefs", "Receipt"] as const;
 
 export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 | 2 | 3 | 4; title: string }) {
+  const { t } = useT();
   return (
     <header className="py-4">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onBack}
-          aria-label="Go back"
+          aria-label={t("Go back")}
           className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-ink bg-receipt transition-colors hover:bg-paper-2"
         >
           <ArrowLeft className="size-5" aria-hidden />
@@ -48,7 +49,7 @@ export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 |
         <div className="min-w-0 flex-1">
           {step && (
             <p className="font-mono text-xs uppercase tracking-wider text-ink-3">
-              Step {step} of {STEPS.length}
+              {t("Step {step} of {total}", { step, total: STEPS.length })}
             </p>
           )}
           <h1 className="font-display text-lg leading-tight font-bold text-balance sm:text-xl">{title}</h1>
@@ -68,7 +69,7 @@ export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 |
                   i + 1 === step ? "text-ink" : i < step ? "text-naira" : "text-ink-3"
                 }`}
               >
-                {name}
+                {t(name)}
               </span>
             </li>
           ))}
@@ -101,10 +102,11 @@ export function Stamp({ category, animate = false, delay }: { category: Category
   );
 }
 
-export function SampleTag({ children = "Sample data" }: { children?: ReactNode }) {
+export function SampleTag({ children }: { children?: ReactNode }) {
+  const { t } = useT();
   return (
     <span className="inline-flex shrink-0 items-center rounded-full bg-amber-soft px-2 py-0.5 font-mono whitespace-nowrap text-[0.68rem] font-semibold uppercase tracking-wide text-amber">
-      {children}
+      {children ?? t("Sample data")}
     </span>
   );
 }

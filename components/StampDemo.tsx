@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { naira, nairaShort } from "@/lib/money";
 import type { Category } from "@/lib/types";
+import { useT } from "./i18n";
 import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Stamp } from "./ui";
 
@@ -13,13 +14,14 @@ const LINES: { n: string; a: number; c: Category; interactive?: boolean }[] = [
   { n: "TRF FROM MY KUDA TO GTB", a: 250_000, c: "not_income" },
   { n: "BRAND DEAL - GLOWUP AGENCY LTD", a: 560_000, c: "income" },
   { n: "GIFT FROM BEAUTYHAUS VENTURES", a: 350_000, c: "unsure", interactive: true },
-  { n: "REVERSAL OF FAILED TRF", a: 18_500, c: "not_income" },
+  { n: "REVERSAL OF FAILED TRF", a: 18_000, c: "not_income" },
 ];
 
 const STEP_MS = 560;
 
 /** An interactive "stamp machine" that shows the whole idea in seconds and lets judges try stamping on the spot. */
 export default function StampDemo() {
+  const { t } = useT();
   const reduced = useReducedMotion();
   const [tick, setTick] = useState(0);
   const [brandChoice, setBrandChoice] = useState<Category>("unsure");
@@ -68,7 +70,7 @@ export default function StampDemo() {
     <figure ref={rootRef} className="receipt-shadow lg:rotate-[-1.5deg]" aria-label="Example: six inflows stamped as income, not income or ask me">
       <div className="receipt px-5 pt-8 pb-8 font-mono text-[0.8rem] sm:px-6">
         <div className="flex items-center justify-between text-[0.68rem] uppercase tracking-widest text-ink-3">
-          <span>Example statement</span>
+          <span>{t("Example statement")}</span>
           {finished && !reduced ? (
             <button
               type="button"
@@ -76,10 +78,10 @@ export default function StampDemo() {
               className="inline-flex cursor-pointer items-center gap-1 text-ink-3 transition-colors hover:text-ink"
             >
               <RotateCcw className="size-3" aria-hidden />
-              Replay
+              {t("Replay")}
             </button>
           ) : (
-            <span>Credits only</span>
+            <span>{t("Credits only")}</span>
           )}
         </div>
         <hr className="dashed-rule my-3" />
@@ -88,8 +90,8 @@ export default function StampDemo() {
             const visible = i < shown;
             return (
               <li key={l.n}>
-                <div className="flex items-center gap-3">
-                  <span className="min-w-0 flex-1 truncate">{l.n}</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:flex-nowrap sm:gap-3">
+                  <span className="min-w-0 flex-1 basis-full leading-snug break-words sm:basis-auto sm:truncate">{l.n}</span>
                   <span className="shrink-0 font-bold tabular-nums">{nairaShort(l.a)}</span>
                   <span className="w-[6.6rem] shrink-0 text-right">
                     {visible ? <Stamp category={l.c} animate={!reduced} /> : <span className="text-ink-3">· · ·</span>}
@@ -98,7 +100,7 @@ export default function StampDemo() {
                 {l.interactive && finished && (
                   <div className="animate-rise mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-amber/50 bg-amber-soft/50 px-2.5 py-2 font-sans text-xs">
                     <span className="text-ink-2">
-                      {brandChoice === "unsure" ? 'Try it: was this "gift" for work?' : "Stamped! Tap again to switch:"}
+                      {brandChoice === "unsure" ? t('Try it: was this "gift" for work?') : t("Stamped! Tap again to switch:")}
                     </span>
                     <span className="inline-flex gap-1.5">
                       <button
@@ -111,7 +113,7 @@ export default function StampDemo() {
                             : "border-naira/40 bg-receipt text-naira hover:bg-naira-soft"
                         }`}
                       >
-                        Income
+                        {t("Income")}
                       </button>
                       <button
                         type="button"
@@ -123,7 +125,7 @@ export default function StampDemo() {
                             : "border-stamp/40 bg-receipt text-stamp hover:bg-stamp-soft"
                         }`}
                       >
-                        Not income
+                        {t("Not income")}
                       </button>
                     </span>
                   </div>
@@ -135,11 +137,11 @@ export default function StampDemo() {
         <hr className="dashed-rule my-3" />
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">Came in</p>
+            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Came in")}</p>
             <p className="text-lg font-bold tabular-nums">{naira(inflow)}</p>
           </div>
           <div className="text-right">
-            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">Counts as income</p>
+            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Counts as income")}</p>
             <p className="text-lg font-bold text-naira">
               <span
                 className={finished ? "marker marker-draw" : ""}
@@ -152,11 +154,11 @@ export default function StampDemo() {
         </div>
         <figcaption className="mt-2 text-right text-xs text-amber">
           {ask > 0 ? (
-            `+ ${ask} line to ask you about`
+            t("+ {n} line to ask you about", { n: ask })
           ) : brandChoice === "income" ? (
-            <span className="text-naira">Counted as work income · ₦350k added</span>
+            <span className="text-naira">{t("Counted as work income · ₦350k added")}</span>
           ) : brandChoice === "not_income" ? (
-            <span className="text-naira">Excluded as non-income · not taxed</span>
+            <span className="text-naira">{t("Excluded as non-income · not taxed")}</span>
           ) : (
             "\u00A0"
           )}

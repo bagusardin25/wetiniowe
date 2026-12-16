@@ -3,7 +3,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
-import { buildTimeline, paceTimeline } from "@/lib/timeline";
+import { buildTimeline, paceTimeline, type TimelineAdjustments } from "@/lib/timeline";
 import type { ClassifiedTxn } from "@/lib/types";
 import type { T } from "./i18n";
 import { Reveal } from "./Reveal";
@@ -31,6 +31,7 @@ export default function BandTimeline({
   reliefs,
   projectedFrom,
   yearTotal,
+  adjust,
   who,
   t,
 }: {
@@ -40,13 +41,18 @@ export default function BandTimeline({
   projectedFrom: number | null;
   /** The receipt's yearly income, used for the even pace when projecting. */
   yearTotal: number;
+  /** PAYE / WHT / crypto cost basis adjustments so unprojected charts match Gross income. */
+  adjust?: TimelineAdjustments;
   who: "you" | string;
   t: T;
 }) {
   // A projected receipt gets a projected chart, so the two never disagree.
   const tl = useMemo(
-    () => (projectedFrom ? paceTimeline(yearTotal, reliefs, Number((txns.find((x) => x.date)?.date ?? "2026").slice(0, 4))) : buildTimeline(txns, reliefs)),
-    [projectedFrom, yearTotal, reliefs, txns],
+    () =>
+      projectedFrom
+        ? paceTimeline(yearTotal, reliefs, Number((txns.find((x) => x.date)?.date ?? "2026").slice(0, 4)))
+        : buildTimeline(txns, reliefs, adjust),
+    [projectedFrom, yearTotal, reliefs, txns, adjust],
   );
   if (tl.points.length < 2) return null;
 

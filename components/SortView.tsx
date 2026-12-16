@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ArrowRight, Check, ChevronDown, Download, LoaderCircle, Plus, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BookmarkCheck, Check, ChevronDown, Download, LoaderCircle, Plus, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { USE_MOCK } from "@/lib/api";
@@ -19,7 +19,7 @@ type Filter = "all" | Category;
 type Toast = { text: string; similarIds: string[]; category: Category; applied: boolean };
 
 const CATEGORY_WORD: Record<Category, string> = { income: "income", not_income: "not income", unsure: "unsure" };
-const TOAST_MS = 9000;
+const TOAST_MS = 5500;
 
 /**
  * Row order: lines that still need an answer first, then the ones the rules couldn't
@@ -52,7 +52,7 @@ function downloadSample(source: Extract<Source, { kind: "sample" }>) {
 function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
   const pct = (n: number) => (t.inflow ? (n / t.inflow) * 100 : 0);
   return (
-    <div aria-live={live ? "polite" : undefined} className="rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
+    <div aria-live={live ? "polite" : undefined} className="rounded-2xl border-2 border-ink bg-receipt p-3 shadow-[0_4px_0_0_var(--color-ink)] sm:p-4">
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-sm text-ink-2">{tr("Came in")}</p>
@@ -63,7 +63,7 @@ function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
           <p className="text-sm text-ink-2">{tr("Counts as income")}</p>
           <p className="font-mono text-2xl font-bold text-naira">
             <span className="marker">
-              <AnimatedNumber value={t.income + t.unsure} from={0} format={nairaShort} duration={900} delay={250} />
+              <AnimatedNumber value={t.income + t.unsure} format={nairaShort} duration={350} />
             </span>
           </p>
         </div>
@@ -129,12 +129,15 @@ export default function SortView({
   source,
   accounts,
   ownTransfers,
+  rememberedApplied = 0,
+  savedRuleCount = 0,
   period,
   warnings,
   ai,
   onBack,
   onRelabel,
   onUndo,
+  onForgetRules,
   onAddAccount,
   onNext,
 }: {
@@ -142,12 +145,15 @@ export default function SortView({
   source: Source | null;
   accounts: string[];
   ownTransfers: number;
+  rememberedApplied?: number;
+  savedRuleCount?: number;
   period: StatementPeriod | null;
   warnings: string[];
   ai: AiStatus;
   onBack: () => void;
   onRelabel: (ids: string[], c: Category) => void;
   onUndo: () => void;
+  onForgetRules?: () => void;
   onAddAccount: () => void;
   onNext: () => void;
 }) {
@@ -167,20 +173,45 @@ export default function SortView({
     return () => clearTimeout(id);
   }, []);
   const t = useMemo(() => totalsOf(txns), [txns]);
-  const groups = useMemo(() => groupBySender(txns), [txns]);
+  const rawGroups = useMemo(() => groupBySender(txns), [txns]);
 
-  // Re-rank only when the AI status changes (adjusting state during render, as React recommends).
-  const [rankedFor, setRankedFor] = useState(ai);
-  const [rank, setRank] = useState(() => rankOf(txns));
-  if (rankedFor !== ai) {
-    setRankedFor(ai);
-    setRank(rankOf(txns));
+  // Lock row & sender order while the user is tapping (even when AI finishes or a group is answered),
+  // appending any newly added statements at the end so nothing ever jumps under the user's thumb.
+  const [rank, setRank] = useState<Map<string, number>>(() => rankOf(txns));
+  const [groupRank, setGroupRank] = useState<Map<string, number>>(() => new Map(groupBySender(txns).map((g, i) => [g.key, i])));
+  if (txns.some((x) => !rank.has(x.id))) {
+    const next = new Map(rank);
+    let max = next.size;
+    for (const [id] of rankOf(txns)) {
+      if (!next.has(id)) next.set(id, max++);
+    }
+    setRank(next);
+  }
+  if (rawGroups.some((g) => !groupRank.has(g.key))) {
+    const next = new Map(groupRank);
+    let max = next.size;
+    for (const g of rawGroups) {
+      if (!next.has(g.key)) next.set(g.key, max++);
+    }
+    setGroupRank(next);
   }
 
+  const groups = useMemo(
+    () => [...rawGroups].sort((a, b) => (groupRank.get(a.key) ?? 0) - (groupRank.get(b.key) ?? 0)),
+    [rawGroups, groupRank],
+  );
+
   const rows = useMemo(() => {
-    const list = filter === "all" ? txns : txns.filter((x) => x.category === filter);
+    // Keep lines the user just answered visible inside "Ask me" until they switch filter,
+    // so the next card and sticky footer never jump up under their thumb.
+    const list =
+      filter === "all"
+        ? txns
+        : filter === "unsure"
+          ? txns.filter((x) => x.category === "unsure" || kept.has(x.id))
+          : txns.filter((x) => x.category === filter);
     return [...list].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
-  }, [txns, filter, rank]);
+  }, [txns, filter, rank, kept]);
 
   // The toast waits while a finger or pointer is on it, so Undo is never snatched away.
   const [holdToast, setHoldToast] = useState(false);
@@ -213,6 +244,7 @@ export default function SortView({
   }
 
   function relabelGroup(ids: string[], label: string, c: Category) {
+    if (!ids.length) return;
     onRelabel(ids, c);
     setToast({
       text: tr(ids.length === 1 ? "1 line from {label} marked as {category}." : "{n} lines from {label} marked as {category}.", { n: ids.length, label, category: tr(CATEGORY_WORD[c]) }),
@@ -233,7 +265,7 @@ export default function SortView({
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-30 flex justify-center px-4 lg:bottom-6"
+      className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex justify-center px-4 lg:top-auto lg:bottom-6"
     >
       {toast && (
         <div
@@ -357,6 +389,38 @@ export default function SortView({
             </p>
           )}
 
+          {(rememberedApplied > 0 || savedRuleCount > 0) && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-naira/25 bg-naira-soft/45 px-3 py-2 text-sm text-naira-2 lg:mt-2">
+              <span className="flex items-start gap-2">
+                <BookmarkCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span>
+                  {rememberedApplied > 0
+                    ? tr(
+                        rememberedApplied === 1
+                          ? "1 line sorted automatically from your saved sender rules on this device."
+                          : "{n} lines sorted automatically from your saved sender rules on this device.",
+                        { n: rememberedApplied },
+                      )
+                    : tr(
+                        savedRuleCount === 1
+                          ? "1 sender choice remembered on this device for future uploads."
+                          : "{n} sender choices remembered on this device for future uploads.",
+                        { n: savedRuleCount },
+                      )}
+                </span>
+              </span>
+              {onForgetRules && (
+                <button
+                  type="button"
+                  onClick={onForgetRules}
+                  className="cursor-pointer text-xs font-semibold underline underline-offset-2 hover:text-ink"
+                >
+                  {tr("Forget saved rules")}
+                </button>
+              )}
+            </div>
+          )}
+
           {ai === "loading" && (
             <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber lg:mt-0">
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -375,7 +439,7 @@ export default function SortView({
             </p>
           ))}
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 flex scroll-mt-44 flex-wrap items-center justify-between gap-2">
             <div role="tablist" aria-label="Group the list" className="inline-flex rounded-xl bg-paper-2 p-1">
               {(
                 [
@@ -410,7 +474,10 @@ export default function SortView({
                     role="tab"
                     type="button"
                     aria-selected={filter === key}
-                    onClick={() => setFilter(key)}
+                    onClick={() => {
+                      setFilter(key);
+                      setKept(new Set());
+                    }}
                     className={`min-h-10 shrink-0 cursor-pointer rounded-full border-2 px-3 text-sm font-semibold transition-colors ${
                       filter === key ? "border-ink bg-ink text-receipt" : "border-ink/20 bg-receipt text-ink hover:border-ink"
                     }`}

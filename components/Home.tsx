@@ -56,7 +56,7 @@ function ResumeBanner({ saved, onResume }: { saved: SavedSession; onResume: (s: 
         <b>{t("Pick up where you stopped")}</b>
         <span className="block truncate text-ink-2">
           {what} · {t("{n} lines sorted", { n: saved.txns.length })}
-          {saved.remember ? ` · ${t("kept on this phone")}` : ""}
+          {saved.remember ? ` · ${t("kept on this device")}` : ""}
         </span>
       </p>
       {confirm ? (
@@ -280,11 +280,11 @@ export default function Home({
               <ReceiptText className="size-4" aria-hidden /> WetinIOwe
             </p>
             <p>
-              An estimate, not tax advice. Bands and reliefs from the Nigeria Tax Act 2025, as summarised by{" "}
+              {t("An estimate, not tax advice. Bands and reliefs from the Nigeria Tax Act 2025, as summarised by")}{" "}
               <a className="underline hover:text-ink" href="https://taxsummaries.pwc.com/nigeria/individual/taxes-on-personal-income" target="_blank" rel="noreferrer">
                 PwC Worldwide Tax Summaries
               </a>{" "}
-              (reviewed 29 May 2026).
+              {t("(reviewed 29 May 2026).")}
             </p>
           </div>
           <ul className="space-y-2">
@@ -301,12 +301,12 @@ export default function Home({
             </li>
             <li>
               <a className="inline-flex items-center gap-2 underline hover:text-ink" href="https://github.com/bagusardin25/wetiniowe" target="_blank" rel="noreferrer">
-                <CodeXml className="size-4" aria-hidden /> Open source on GitHub
+                <CodeXml className="size-4" aria-hidden /> {t("Open source on GitHub")}
               </a>
             </li>
           </ul>
         </div>
-        <p className="mt-6 font-mono text-xs uppercase tracking-wider">Built for Zura Hack: Beta Edition</p>
+        <p className="mt-6 font-mono text-xs uppercase tracking-wider">{t("Built for Zura Hack: Beta Edition")}</p>
       </Reveal>
     </div>
   );

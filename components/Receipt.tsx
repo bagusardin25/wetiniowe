@@ -1,17 +1,21 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { CalendarPlus, Check, TriangleAlert, CheckSquare, ClipboardCopy, FileDown, LoaderCircle, MessageCircle, PencilLine, RotateCcw, Share2, Smartphone, Square } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CalendarPlus, Check, CheckSquare, ClipboardCopy, Download, ExternalLink, FileDown, LoaderCircle, MessageCircle, PencilLine, Printer, RotateCcw, Scale, Share2, Smartphone, Square, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { savingPlan } from "@/lib/dates";
 import { estimate, filingSummary } from "@/lib/estimate";
 import { deadlineICS, downloadText, taxPackCSV, whatsappShareUrl } from "@/lib/export";
 import { naira, nairaShort, percent } from "@/lib/money";
+import { salaryLines } from "@/lib/paye";
 import type { FoundGroup } from "@/lib/reliefs";
 import { stateInfo } from "@/lib/states";
-import { TAX_YEAR } from "@/lib/tax";
+import { TAX_YEAR, type OldLawTaxResult } from "@/lib/tax";
 import type { ClassifiedTxn, Details, StatementPeriod } from "@/lib/types";
 import BandTimeline from "./BandTimeline";
+import ComputationSheet from "./ComputationSheet";
+import ListenButton from "./ListenButton";
 import { useT, type T } from "./i18n";
 import type { Source } from "./WetinApp";
 import WhatIf from "./WhatIf";
@@ -98,6 +102,67 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
   );
 }
 
+function LawCompare({
+  oldLaw,
+  realTax,
+  realRate,
+  diff,
+  who,
+  t,
+}: {
+  oldLaw: OldLawTaxResult;
+  realTax: number;
+  realRate: number;
+  diff: number;
+  who: string;
+  t: T;
+}) {
+  if (oldLaw.grossIncome <= 0) return null;
+  const saves = diff > 0;
+  const more = diff < 0;
+  const delta = naira(Math.abs(diff));
+  const headline = saves
+    ? who === "you"
+      ? t("You pay {amount} less under the 2026 law", { amount: delta })
+      : t("{who} pays {amount} less under the 2026 law", { who, amount: delta })
+    : more
+      ? who === "you"
+        ? t("You pay {amount} more under the 2026 law", { amount: delta })
+        : t("{who} pays {amount} more under the 2026 law", { who, amount: delta })
+      : t("Same tax under the old and new laws");
+
+  return (
+    <Reveal as="section" i={1} aria-labelledby="law-compare" className="rounded-2xl border-2 border-ink/10 bg-receipt p-5">
+      <p className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-ink-3">
+        <Scale className="size-3.5" aria-hidden />
+        {t("Old law (PITA) vs 2026 law (NTA 2025)")}
+      </p>
+      <h2 id="law-compare" className="mt-1 font-display text-xl leading-tight font-extrabold">
+        {headline}
+      </h2>
+      <dl className="mt-4 grid grid-cols-2 gap-2.5">
+        <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/60 p-3">
+          <dt className="text-xs font-semibold text-ink-3">{t("Old law (to 2025)")}</dt>
+          <dd className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">{naira(oldLaw.totalTax)}</dd>
+          <dd className="mt-0.5 text-[0.7rem] text-ink-3">
+            {t("Effective {rate}", { rate: percent(oldLaw.effectiveRate) })} · {t("CRA {amount}", { amount: nairaShort(oldLaw.cra) })}
+          </dd>
+        </div>
+        <div className={`min-w-0 rounded-xl border-2 p-3 ${saves ? "border-naira/40 bg-naira-soft/50" : more ? "border-amber/40 bg-amber-soft/50" : "border-ink/15 bg-paper/60"}`}>
+          <dt className={`text-xs font-semibold ${saves ? "text-naira-2" : more ? "text-amber" : "text-ink-3"}`}>{t("2026 law (NTA 2025)")}</dt>
+          <dd className={`mt-1 font-mono text-base font-bold tabular-nums sm:text-lg ${saves ? "text-naira-2" : ""}`}>{naira(realTax)}</dd>
+          <dd className="mt-0.5 text-[0.7rem] text-ink-3">
+            {t("Effective {rate}", { rate: percent(realRate) })} · {t("First ₦800k at 0%")}
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-ink-3">
+        {t("Same income and statutory deductions. The 2026 law ended CRA, made the first ₦800k tax-free, and added 20% rent relief (capped at ₦500k).")}
+      </p>
+    </Reveal>
+  );
+}
+
 export default function Receipt({
   txns,
   details,
@@ -138,9 +203,24 @@ export default function Receipt({
         ? t("Pay it all this month, before 31 March.")
         : t("Set aside {month} a month for the {n} months left ({from} – {to}).", { month: naira(plan.perMonth), n: plan.months, from: plan.from, to: plan.to });
   const who = source?.kind === "sample" ? source.persona.name : "you";
+  // Spoken naira: big inflows rounded ("15.4 million naira"), what you owe exact.
+  const sayNaira = (n: number, round = false) =>
+    round && n >= 1_000_000 ? `${(Math.round(n / 100_000) / 10).toString()} million naira` : `${Math.round(n).toLocaleString("en-NG")} naira`;
+  const spoken = [
+    t("Money that came in: {inflow}. Only {income} of it counts as income.", { inflow: sayNaira(totals.inflow, true), income: sayNaira(e.counted, true) }),
+    owesNothing
+      ? t("You owe nothing for {year}, but you still need to file.", { year: TAX_YEAR })
+      : t("Your estimated tax for {year} is {tax}.", { year: TAX_YEAR, tax: sayNaira(e.toPay) }),
+    !owesNothing && plan.months > 1 ? t("Set aside {month} a month until 31 March 2027.", { month: sayNaira(plan.perMonth) }) : "",
+    t("File your return with {irs} by 31 March 2027, even if you owe nothing. This is an estimate, not tax advice.", { irs: state.irs }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const [hideAmounts, setHideAmounts] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [cardPreview, setCardPreview] = useState<string | null>(null);
+  const [showSheet, setShowSheet] = useState(false);
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState<Record<number, boolean>>({});
   // Starting over deletes the sorting: ask once, inline.
@@ -148,26 +228,69 @@ export default function Receipt({
   // Downloads happen quietly in some browsers: say what was saved.
   const [saved, setSaved] = useState<string | null>(null);
   const credits = e.paye + e.wht;
-  const salaryOnly = e.paye > 0 && txns.every((x) => x.category === "not_income" || x.reason === "salary");
+  const isSample = source?.kind === "sample" || (source?.kind === "file" && !!source.sample);
+  const salaryOnly = e.paye > 0 && e.counted > 0 && salaryLines(txns).reduce((s, x) => s + x.amount, 0) >= e.counted;
   const cardRef = useRef<HTMLDivElement>(null);
 
-  async function share() {
-    if (!cardRef.current) return;
+  const renderCardPng = useCallback(async () => {
+    if (!cardRef.current) return null;
+    return toPng(cardRef.current, { cacheBust: true, pixelRatio: 1, width: 1200, height: 675 });
+  }, []);
+
+  async function openSharePreview() {
     setSharing(true);
     try {
-      const dataUrl = await toPng(cardRef.current, { cacheBust: true, pixelRatio: 1, width: 1200, height: 675 });
-      const blob = await (await fetch(dataUrl)).blob();
+      const dataUrl = await renderCardPng();
+      if (dataUrl) setCardPreview(dataUrl);
+    } catch {
+      // Image rendering failed; keep page usable.
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  // Re-render the preview live when "Hide my amounts" toggles inside the modal.
+  useEffect(() => {
+    if (!cardPreview) return;
+    let cancelled = false;
+    const raf = requestAnimationFrame(() => {
+      void renderCardPng().then((url) => {
+        if (!cancelled && url) setCardPreview(url);
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+    // Only re-render when hideAmounts toggles while open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hideAmounts]);
+
+  useEffect(() => {
+    if (!cardPreview) return;
+    const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && setCardPreview(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cardPreview]);
+
+  async function downloadOrShareCard() {
+    if (!cardPreview) return;
+    setSharing(true);
+    try {
+      const blob = await (await fetch(cardPreview)).blob();
       const file = new File([blob], "wetiniowe-2026.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: `My inflow no be my income. Check yours before 31 March 2027: https://${SITE} #zurahack` });
+        await navigator.share({ files: [file], text: `My inflow no be my income. Check yours before 31 March 2027: https://${SITE}` });
       } else {
         const a = document.createElement("a");
-        a.href = dataUrl;
+        a.href = cardPreview;
         a.download = "wetiniowe-2026.png";
         a.click();
+        setSaved(t("Saved {file} to your downloads.", { file: "wetiniowe-2026.png" }));
       }
+      setCardPreview(null);
     } catch {
-      // User cancelled the share sheet, or the image failed; nothing to undo.
+      // User cancelled the share sheet; keep preview open.
     } finally {
       setSharing(false);
     }
@@ -193,7 +316,7 @@ export default function Receipt({
 
   async function copySummary() {
     try {
-      await navigator.clipboard.writeText(filingSummary(e, details, state.name, state.irs, naira));
+      await navigator.clipboard.writeText(filingSummary(e, details, state.name, state.irs, naira, state.portalUrl));
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -207,7 +330,7 @@ export default function Receipt({
     // Whether PAYE-only employees must file themselves is read differently by different sources.
     salaryOnly
       ? t("If PAYE from one employer was your only income, ask {irs} whether you must file yourself. With any other income, file by 31 March 2027.", { irs: state.irs })
-      : t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0. Filing late attracts penalties.", { year: TAX_YEAR, irs: state.irs }),
+      : t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0 (NTAA 2025, s. 13). Filing late costs ₦100,000, then ₦50,000 for every month after (s. 101).", { year: TAX_YEAR, irs: state.irs }),
     owesNothing
       ? t("Nothing to pay this year. Check again if your income grows.")
       : `${t("Pay {tax} by 31 March 2027.", { tax: naira(e.toPay) })} ${planText}`,
@@ -243,7 +366,11 @@ export default function Receipt({
 
               <div className="receipt-line space-y-1" style={delayStyle(160)}>
                 <Line label={t("Money that came in")} value={naira(totals.inflow)} />
-                <Line label={t("Not income")} value={`−${naira(totals.notIncome)}`} tone="minus" />
+                <Line
+                  label={t("Not income")}
+                  value={totals.notIncome > 0 ? `−${naira(totals.notIncome)}` : naira(0)}
+                  tone={totals.notIncome > 0 ? "minus" : undefined}
+                />
                 <Line label={t("Counts as income")} value={naira(e.counted)} strong />
                 {totals.unsure > 0 && (
                   <p className="text-xs text-amber">{t("incl. {amount} you didn't confirm, counted to be safe", { amount: naira(totals.unsure) })}</p>
@@ -344,12 +471,19 @@ export default function Receipt({
                     </p>
                   </>
                 )}
+                <ListenButton text={spoken} label={t("Hear it")} stopLabel={t("Stop")} />
               </div>
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line" style={delayStyle(480)}>
                 <p className="text-center font-sans text-base">
-                  {t("Your inflow no be your income: only")} <b>{percent(e.countsShare, 0)}</b> {t("of what came in counts.")}
+                  {e.countsShare >= 0.995 ? (
+                    t("All of what came in counts as income.")
+                  ) : (
+                    <>
+                      {t("Your inflow no be your income: only")} <b>{percent(e.countsShare, 0)}</b> {t("of what came in counts.")}
+                    </>
+                  )}
                 </p>
                 <div className="barcode mx-auto mt-5 w-3/4" aria-hidden />
                 {/* Once printed, the receipt gets its rubber stamp. */}
@@ -376,20 +510,31 @@ export default function Receipt({
               reliefs={r.reliefs.total}
               projectedFrom={e.factor !== 1 ? e.months : null}
               yearTotal={e.grossIncome}
+              adjust={{ paye: e.paye, wht: e.wht, cryptoCost: e.cryptoCost }}
               who={who}
               t={t}
             />
-            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} paye={e.paye} today={today} t={t} />
+            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} credits={credits} today={today} t={t} />
           </div>
         </div>
 
         <div className="mt-6 space-y-6 lg:mt-0">
           <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
+          <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
 
           <Reveal i={1} className="space-y-3">
-            <Button className="w-full" onClick={share} disabled={sharing}>
+            <Button className="w-full" onClick={openSharePreview} disabled={sharing}>
               {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
               {sharing ? t("Making your card…") : t("Share my card")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => setShowSheet(true)}
+              title={t("Formal A4 computation schedule with Nigeria Tax Act 2025 citations")}
+            >
+              <Printer className="size-5" aria-hidden />
+              {t("Print filing computation sheet")}
             </Button>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" className="px-3 text-sm" onClick={whatsapp}>
@@ -423,7 +568,7 @@ export default function Receipt({
               <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
               <span>
                 <span className="flex items-center gap-1.5 font-semibold">
-                  <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this phone")}
+                  <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this device")}
                 </span>
                 <span className="block text-ink-3">
                   {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
@@ -436,6 +581,20 @@ export default function Receipt({
             <h2 id="todo" ref={revealTitle} className="reveal font-display text-2xl font-bold">
               {t("Before 31 March 2027")}
             </h2>
+            {state.portalUrl && (
+              <a
+                href={state.portalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 flex items-center justify-between gap-3 rounded-2xl border-2 border-naira/40 bg-naira-soft/50 px-4 py-3 text-sm transition-colors hover:bg-naira-soft"
+              >
+                <span className="min-w-0">
+                  <span className="block font-semibold text-naira-2">{t("Open {portal}", { portal: state.portalName ?? state.irs })}</span>
+                  <span className="block truncate font-mono text-xs text-ink-2">{state.portalUrl.replace(/^https?:\/\//, "")}</span>
+                </span>
+                <ExternalLink className="size-4 shrink-0 text-naira-2" aria-hidden />
+              </a>
+            )}
             <ul className="mt-4 space-y-2">
               {steps.map((s, i) => (
                 <Reveal as="li" key={s} i={i} step={70}>
@@ -492,12 +651,81 @@ export default function Receipt({
         </div>
       </div>
 
+      {showSheet && (
+        <ComputationSheet
+          e={e}
+          details={details}
+          period={period}
+          state={state}
+          accounts={accounts}
+          sample={isSample}
+          today={today}
+          t={t}
+          onClose={() => setShowSheet(false)}
+        />
+      )}
+
+      {cardPreview &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-preview-title"
+            onClick={(ev) => ev.target === ev.currentTarget && setCardPreview(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/60 p-4 backdrop-blur-xs"
+          >
+            <div className="animate-rise my-auto w-full max-w-xl space-y-4 rounded-2xl border-2 border-ink bg-paper p-5 shadow-[0_16px_40px_rgb(22_19_15/0.35)]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="share-preview-title" className="font-display text-xl font-bold">
+                  {t("Preview your share card")}
+                </h2>
+                <button
+                  type="button"
+                  aria-label={t("Close")}
+                  onClick={() => setCardPreview(null)}
+                  className="grid size-10 cursor-pointer place-items-center rounded-lg hover:bg-paper-2"
+                >
+                  <X className="size-5" aria-hidden />
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={cardPreview}
+                alt="Preview of your shareable WetinIOwe tax summary card"
+                className="aspect-video w-full rounded-xl border-2 border-ink/15 bg-paper object-contain"
+              />
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" checked={hideAmounts} onChange={(ev) => setHideAmounts(ev.target.checked)} className="size-5 accent-naira" />
+                {t("Hide my amounts on the card")}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button className="flex-1" onClick={downloadOrShareCard} disabled={sharing}>
+                  <Download className="size-5" aria-hidden />
+                  {t("Save card PNG")}
+                </Button>
+                <Button variant="secondary" onClick={() => setCardPreview(null)}>
+                  {t("Close")}
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
       {/* Off-screen share card, rendered to PNG on demand. */}
       <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
         <div ref={cardRef} className="flex h-[675px] w-[1200px] items-stretch gap-10 bg-paper p-14 text-ink">
           <div className="flex flex-1 flex-col justify-between">
             <div>
-              <p className="font-display text-3xl font-extrabold">WetinIOwe</p>
+              <div className="flex items-center gap-4">
+                <p className="font-display text-3xl font-extrabold">WetinIOwe</p>
+                {isSample && (
+                  <span className="rounded-full bg-amber-soft px-4 py-1 font-mono text-lg font-bold uppercase tracking-wider text-amber">
+                    Sample data · fictional
+                  </span>
+                )}
+              </div>
               <p className="mt-8 font-display text-7xl leading-[0.95] font-extrabold tracking-tight">
                 My inflow no be my <span className="marker">income.</span>
               </p>

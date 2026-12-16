@@ -23,14 +23,15 @@ export default function WhatIf({
   details,
   grossIncome,
   tax,
-  paye,
+  credits,
   today,
   t,
 }: {
   details: Details;
   grossIncome: number;
   tax: number;
-  paye: number;
+  /** PAYE + WHT credits already taken. */
+  credits: number;
   today: string;
   t: T;
 }) {
@@ -42,7 +43,8 @@ export default function WhatIf({
   const more = next.totalTax - tax;
   const keep = extra - more;
   const rate = topRate(next.taxableIncome);
-  const plan = savingPlan(Math.max(0, next.totalTax - paye), today);
+  const plan = savingPlan(Math.max(0, next.totalTax - credits), today);
+  const pillAmount = (n: number) => (Math.abs(n) >= 10_000_000 ? nairaShort(n) : naira(n));
 
   return (
     <Reveal as="section" aria-labelledby={`${id}-h`} className="rounded-2xl border-2 border-ink/10 bg-receipt p-4">
@@ -71,18 +73,24 @@ export default function WhatIf({
         <span>₦0</span>
         <span>{nairaShort(max)}</span>
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-paper-2/60 px-2 py-2">
+      <dl className="mt-3 grid grid-cols-3 gap-1.5 text-center sm:gap-2">
+        <div className="min-w-0 rounded-xl bg-paper-2/60 px-1.5 py-2 sm:px-2">
           <dt className="text-xs text-ink-3">{t("Tax for 2026")}</dt>
-          <dd className="font-mono text-sm font-bold tabular-nums">{naira(next.totalTax)}</dd>
+          <dd title={naira(next.totalTax)} className="truncate font-mono text-[0.72rem] font-bold tracking-tight tabular-nums sm:text-sm sm:tracking-normal">
+            {pillAmount(next.totalTax)}
+          </dd>
         </div>
-        <div className="rounded-xl bg-stamp-soft/70 px-2 py-2">
+        <div className="min-w-0 rounded-xl bg-stamp-soft/70 px-1.5 py-2 sm:px-2">
           <dt className="text-xs text-ink-3">{t("Extra tax")}</dt>
-          <dd className="font-mono text-sm font-bold text-stamp tabular-nums">+{naira(more)}</dd>
+          <dd title={`+${naira(more)}`} className="truncate font-mono text-[0.72rem] font-bold tracking-tight text-stamp tabular-nums sm:text-sm sm:tracking-normal">
+            +{pillAmount(more)}
+          </dd>
         </div>
-        <div className="rounded-xl bg-naira-soft/70 px-2 py-2">
+        <div className="min-w-0 rounded-xl bg-naira-soft/70 px-1.5 py-2 sm:px-2">
           <dt className="text-xs text-ink-3">{t("You keep")}</dt>
-          <dd className="font-mono text-sm font-bold text-naira tabular-nums">{naira(keep)}</dd>
+          <dd title={naira(keep)} className="truncate font-mono text-[0.72rem] font-bold tracking-tight text-naira tabular-nums sm:text-sm sm:tracking-normal">
+            {pillAmount(keep)}
+          </dd>
         </div>
       </dl>
       <p className="mt-2 text-sm text-ink-2">
