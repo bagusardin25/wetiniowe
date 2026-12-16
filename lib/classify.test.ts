@@ -73,6 +73,8 @@ describe("classifyByRules", () => {
     expect(t("INTERBANK CREDIT - FROM YEMI ALADE PRODUCTIONS")).toMatchObject({ category: "income", reason: "client_payment" });
     expect(t("TRF FROM BRIGHT SOLUTIONS")).toMatchObject({ category: "income" });
     expect(t("TRF FROM MUMMY FOR LESSONS")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("TRF FROM BOYFRIEND FOR HAIR")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("TRF FROM HUBBY - XMAS SHOPPING")).toMatchObject({ category: "not_income", reason: "family_support" });
   });
 });
 
