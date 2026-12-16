@@ -10,4 +10,6 @@ export const DEFAULT_DETAILS: Details = {
   mortgageInterestAnnual: 0,
   businessExpensesAnnual: 0,
   projectToFullYear: true,
+  payeAnswer: null,
+  payeAnnual: 0,
 };

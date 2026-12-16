@@ -33,6 +33,7 @@ export function taxPackCSV(e: Estimate, txns: ClassifiedTxn[], found: FoundGroup
     row(["Reliefs", r.reliefs.total]),
     row(["Taxable income", r.taxableIncome]),
     row(["Tax for the year", r.totalTax]),
+    ...(e.paye ? [row(["PAYE already taken by employer", e.paye]), row(["Left to pay", e.toPay])] : []),
     row(["Filing deadline", FILING_DEADLINE]),
     "",
     row(["Date", "Account", "Narration", "Amount (NGN)", "Label", "Reason", "Decided by", "Why"]),

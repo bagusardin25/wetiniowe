@@ -79,6 +79,10 @@ export interface Details {
   mortgageInterestAnnual: number;
   businessExpensesAnnual: number;
   projectToFullYear: boolean;
+  /** Did the employer already take tax (PAYE) from the salary? null = not asked or not answered. */
+  payeAnswer?: "yes" | "no" | null;
+  /** PAYE taken in the year, from payslips (or our estimate). Credited against the tax. */
+  payeAnnual?: number;
 }
 
 export interface TaxInput {
