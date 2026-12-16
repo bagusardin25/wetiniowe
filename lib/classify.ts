@@ -50,7 +50,7 @@ const RULES: Rule[] = [
   {
     reason: "creator_payout",
     category: "income",
-    test: /\b(BRAND DEAL|CAMPAIGN|SPONSORED|SPONSORSHIP|INFLUENC|TIKTOK|YOUTUBE|ADSENSE|SELAR|GUMROAD|SUBSTACK|PATREON|LEMON ?SQUEEZY|CHOWDECK|BOLT|UBER|GLOVO|PAYSTACK|FLUTTERWAVE|SETTLEMENT|MONIEPOINT POS)\b/,
+    test: /\b(BRAND DEAL|CAMPAIGN|SPONSORED|SPONSORSHIP|INFLUENC|TIKTOK|YOUTUBE|ADSENSE|SELAR|GUMROAD|SUBSTACK|PATREON|LEMON ?SQUEEZY|(?:CHOWDECK|BOLT|UBER|GLOVO|INDRIVE)\s*(?:BV|NIGERIA|OPERATIONS|DRIVER|RIDER|PAYOUT|EARNINGS|WEEKLY)|PAYSTACK|FLUTTERWAVE|SETTLEMENT|MONIEPOINT POS)\b/,
     explanation: "Payouts from creator platforms, gigs or card settlements are earnings.",
   },
   {
@@ -70,6 +70,18 @@ const RULES: Rule[] = [
 /** Label one inflow with the rules. Unmatched lines become "unsure". */
 export function classifyByRules(t: Txn): ClassifiedTxn {
   const n = ` ${t.narration.toUpperCase()} `;
+
+  // "Gift" is also a common Nigerian first name: "TRF FROM GIFT OKORO", "NIP/GTB/GIFT ADAMS".
+  if (/(?:FROM |\/)GIFT [A-Z]{3,}(?:\s*$|\s*\/)/.test(n.trim()) && !/GIFT FROM/.test(n)) {
+    return {
+      ...t,
+      category: "unsure",
+      reason: "unknown",
+      confidence: 0.3,
+      source: "rule",
+      explanation: "\"Gift\" here looks like the sender's name, not a present. Was this for work, or personal?",
+    };
+  }
 
   // "Gift" written on a payment from a business is still a business payment.
   if (/\bGIFT\b/.test(n) && BUSINESS.test(n)) {
