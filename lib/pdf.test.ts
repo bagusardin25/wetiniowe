@@ -63,6 +63,44 @@ describe("pdfItemsToRows (header layout)", () => {
     expect(rows[1][1]).toBe("NIP/GTB/FUNKE/WEBSITE BALANCE");
   });
 
+  it("glues a wrapped narration that sits beside the time half of a two-line date cell", () => {
+    const { rows } = pdfItemsToRows([
+      item("Trans.", 40, 700, 1, 25),
+      item("Time", 68, 700, 1, 20),
+      item("Value Date", 120, 700, 1, 45),
+      item("Description", 200, 700, 1, 50),
+      item("Debit/Credit", 380, 700, 1, 50),
+      item("Balance", 470, 700, 1, 35),
+      item("02 Jan 2026", 40, 680, 1, 45),
+      item("02 Jan 2026", 120, 680, 1, 45),
+      item("Transfer from GREY TECHNOLOGIES |", 200, 680, 1, 150),
+      item("+1,920,000.00", 375, 680, 1, 55),
+      item("2,004,310.55", 465, 680, 1, 50),
+      item("10:12:44", 40, 671, 1, 32),
+      item("USD conversion - SALARY", 200, 671, 1, 110),
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[1][rows[0].indexOf("Description")]).toBe("Transfer from GREY TECHNOLOGIES | USD conversion - SALARY");
+  });
+
+  it("continues Remarks, not Reference, when both columns exist (GTBank layout)", () => {
+    const { rows } = pdfItemsToRows([
+      item("Trans.", 40, 700, 1, 25),
+      item("Date", 68, 700, 1, 20),
+      item("Reference", 100, 700, 1, 45),
+      item("Credits", 300, 700, 1, 35),
+      item("Balance", 380, 700, 1, 35),
+      item("Remarks", 460, 700, 1, 40),
+      item("17-Feb-2026", 40, 680, 1, 45),
+      item("FT26104ABCDE", 100, 680, 1, 55),
+      item("240,000.00", 290, 680, 1, 45),
+      item("1,120,000.00", 370, 680, 1, 50),
+      item("NIP CR/MOB/KWARA HUB LTD/PAYMENT", 460, 680, 1, 140),
+      item("FOR BRAND DESIGN INV-102", 460, 671, 1, 110),
+    ]);
+    expect(rows[1][rows[0].indexOf("Remarks")]).toBe("NIP CR/MOB/KWARA HUB LTD/PAYMENT FOR BRAND DESIGN INV-102");
+  });
+
   it("groups items on nearly the same baseline into one line", () => {
     const lines = itemsToLines([item("A", 10, 100), item("B", 50, 101.5), item("C", 10, 90)]);
     expect(lines.map((l) => l.items.map((i) => i.str).join(""))).toEqual(["AB", "C"]);

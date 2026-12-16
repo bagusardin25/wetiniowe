@@ -13,6 +13,7 @@ import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Button, SampleTag, TopBar } from "./ui";
 
 const delayStyle = (ms: number): CSSProperties => ({ "--delay": `${ms}ms` }) as CSSProperties;
+const SITE = "wetiniowe.vercel.app";
 
 function Line({ label, value, strong = false, tone }: { label: string; value: string; strong?: boolean; tone?: "minus" }) {
   return (
@@ -122,7 +123,7 @@ export default function Receipt({
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], "wetiniowe-2026.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: "My inflow no be my income. Check yours: #zurahack" });
+        await navigator.share({ files: [file], text: `My inflow no be my income. Check yours before 31 March 2027: https://${SITE} #zurahack` });
       } else {
         const a = document.createElement("a");
         a.href = dataUrl;
@@ -157,11 +158,11 @@ export default function Receipt({
 
   return (
     <div className="animate-rise">
-      <TopBar onBack={onBack} step="Step 4 of 4" title="Your tax receipt" />
+      <TopBar onBack={onBack} step={4} title="Your tax receipt" />
 
-      {source?.kind === "sample" && (
+      {(source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
         <p className="mb-3 flex items-center gap-2 text-sm text-ink-2">
-          <SampleTag /> {source.persona.name}&apos;s statement is made up for this demo.
+          <SampleTag /> {source.kind === "sample" ? `${source.persona.name}'s statement` : "This statement"} is made up for this demo.
         </p>
       )}
 
@@ -250,17 +251,18 @@ export default function Receipt({
           <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} />
 
           <div className="space-y-3">
-            <div className="flex gap-2">
-              <Button className="flex-1" onClick={share} disabled={sharing}>
-                {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
-                Share card
-              </Button>
-              <Button variant="secondary" onClick={copySummary} aria-label="Copy figures for your tax form">
+            <Button className="w-full" onClick={share} disabled={sharing}>
+              {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
+              {sharing ? "Making your card…" : "Share my card"}
+            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" className="px-3 text-sm" onClick={copySummary} title="Copy the figures your tax form asks for">
                 {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
-                <span className="hidden sm:inline">{copied ? "Copied" : "Copy figures"}</span>
+                {copied ? "Copied" : "Copy figures"}
               </Button>
-              <Button variant="secondary" onClick={onBack} aria-label="Edit rent and reliefs">
+              <Button variant="secondary" className="px-3 text-sm" onClick={onBack}>
                 <PencilLine className="size-5" aria-hidden />
+                Edit reliefs
               </Button>
             </div>
             <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-ink-2">
@@ -331,7 +333,11 @@ export default function Receipt({
                 </p>
               )}
             </div>
-            <p className="font-mono text-2xl text-ink-2">Check yours before 31 March 2027 · #zurahack</p>
+            <p className="font-mono text-2xl text-ink-2">
+              Check yours at <b className="text-ink">{SITE}</b>
+              <br />
+              before 31 March 2027
+            </p>
           </div>
           <div className="receipt flex w-[430px] flex-col justify-center px-9 py-12 font-mono text-2xl">
             <p className="text-center text-lg uppercase tracking-widest">My {TAX_YEAR} tax check</p>

@@ -18,10 +18,10 @@ export const TRUTH: Truth[] = [
   // Work and sales
   { match: /PAYONEER|UPWORK/, expected: "income", why: "platform payout for freelance work" },
   { match: /GREY USD CONVERSION|SALARY/, expected: "income", why: "salary paid via Grey" },
-  { match: /KWARA HUB LTD PAYMENT FOR/, expected: "income", why: "client invoice" },
+  { match: /KWARA HUB LTD[ /]PAYMENT FOR/, expected: "income", why: "client invoice" },
   { match: /CONSULTING FEE/, expected: "income", why: "consulting fee" },
   { match: /PAYSTACK SETTLEMENT|SELAR|GUMROAD|SUBSTACK|TIKTOK|BRAND DEAL|CAMPAIGN|SPONSORED/, expected: "income", why: "sales or creator payout" },
-  { match: /LOGO WORK|LANDING PAGE|BACKEND FIX|WEBSITE BALANCE|MOBILE APP SCREEN|PITCH DECK|POWERPOINT|SLIDE DESIGN|POSTER EDIT|RESUME & PORTFOLIO|CV EDIT|PROOFREADING|THANKS FOR THE FLYER|MAKEUP|SHOOT|UGC|VOICEOVER|EDITING|\bEDIT\b|THUMBNAIL/, expected: "income", why: "narration names work the user delivered" },
+  { match: /LOGO WORK|LANDING PAGE|BACKEND FIX|WEBSITE BALANCE|MOBILE APP SCREEN|PITCH DECK|POWERPOINT|SLIDE DESIGN|POSTER EDIT|RESUME & PORTFOLIO|CV EDIT|PROOFREADING|THANKS FOR THE FLYER|API INTEGRATION|MAKEUP|SHOOT|UGC|VOICEOVER|EDITING|\bEDIT\b|THUMBNAIL/, expected: "income", why: "narration names work the user delivered" },
   { match: /GIFT FROM .*(LTD|VENTURES|ENTERPRISES|AGENCY|STUDIOS|GLOBAL)|(LTD|VENTURES|ENTERPRISES|AGENCY|STUDIOS) — GIFT/, expected: "income", alsoOk: ["unsure"], why: "'gift' from a business: income, or ask" },
   // Not income
   { match: /MUMMY|DADDY|UPKEEP|AUNTY|UNCLE|SISTER|BROTHER|\bHBD\b|BIRTHDAY|XMAS|CHRISTMAS|SCHOOL FEES SUPPORT/, expected: "not_income", why: "family support or personal gift" },
@@ -31,7 +31,7 @@ export const TRUTH: Truth[] = [
   { match: /AJO|ESUSU|THRIFT/, expected: "not_income", why: "ajo payout of own contributions" },
   { match: /PAYBACK|RETURN YOUR|BORROWED/, expected: "not_income", why: "someone repaying the user" },
   // Bare names: must be asked
-  { match: /^(TRF FROM|NIP\/\w+\/)?\s*(IBRAHIM MUSA|OKONKWO EMEKA|CHUKA OBI|NWOSU KELECHI|ADA OBI)$/, expected: "ask", why: "only a person's name" },
+  { match: /^(TRF FROM|TRANSFER FROM|NIP(?: CR)?\/(?:MOB\/)?\w+\/)?\s*(IBRAHIM MUSA|OKONKWO EMEKA|CHUKA OBI|NWOSU KELECHI|ADA OBI)$/, expected: "ask", why: "only a person's name" },
   { match: /^(IBRAHIM MUSA|ADA OBI|CHUKA OBI)$/, expected: "ask", why: "only a person's name (from an alert)" },
   { match: /^[A-Z]+ [A-Z]+ — TRANSFER$/, expected: "ask", why: "a name and the word 'Transfer' (Kuda export)" },
 ];

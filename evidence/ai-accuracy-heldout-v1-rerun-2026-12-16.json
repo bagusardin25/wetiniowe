@@ -1,0 +1,392 @@
+{
+  "title": "Held-out narrations v1: rules + Claude Haiku 5.5",
+  "date": "2026-12-16T14:43:04.736Z",
+  "runs": 3,
+  "rules": {
+    "lines": 6,
+    "correctPerRun": [
+      6,
+      6,
+      6
+    ]
+  },
+  "ai": {
+    "lines": 24,
+    "correctPerRun": [
+      24,
+      24,
+      24
+    ],
+    "consistent": 23,
+    "latencyMsMean": 11839
+  },
+  "endToEnd": {
+    "lines": 30,
+    "correctPerRun": [
+      30,
+      30,
+      30
+    ],
+    "strictPerRun": [
+      28,
+      27,
+      28
+    ]
+  },
+  "rows": [
+    {
+      "narration": "TRF/IFEOMA/BAL FOR CAKE ORDER",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "NIP/OPAY/TUNDE/RENT CONTRIBUTION",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF FROM CHIOMA/FOR HAIR",
+      "expected": "income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "MOB/TOLU/ABEG USE AM BUY FOOD",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "NIP/GTB/PEACE/MY SHARE OF DSTV",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/AYO/TUTORIAL FEE JAMB MATHS",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/SAMUEL/SORRY FOR LATE PAYMENT INV 14",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "rules",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/GRANDMA/SALLAH",
+      "expected": "not_income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "NIP/ACCESS/EMMANUEL ODUYA",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/CHIDI/YOUR CHANGE FROM MARKET",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "INWARD TRF/ACME TECHNOLOGIES/CONTRACT DEC",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "rules",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/MUSA/BALANCE FOR GENERATOR REPAIR",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/OGE/JOLLOF RICE TRAY X2",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/ADEWALE/FOR TRANSPORT TO LAGOS",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/FEMI/OYA COLLECT YOUR MONEY",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/IYABO/BRIDAL MAKEUP DEPOSIT",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "NIP/KUDA/BLESSING",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/OBINNA/LOGO REVISIONS FINAL",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/BABA/FOR YOUR BIRTHDAY SHOPPING",
+      "expected": "not_income",
+      "alsoOk": [],
+      "decidedBy": "rules",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/ZAINAB/2 BAGS OF RICE",
+      "expected": "income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "MOB/PASTOR JOHN/SEED OF FAITH",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "unsure",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/KAYODE/DATA SUB REFUND",
+      "expected": "not_income",
+      "alsoOk": [],
+      "decidedBy": "rules",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/AMAKA/UGC VIDEO FOR SKINCARE BRAND",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/SEGUN/WHAT I BORROW LAST MONTH",
+      "expected": "not_income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/DELE/TRANSLATION YORUBA SUBTITLES",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "NIP/PALMPAY/HAUWA",
+      "expected": "ask",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    },
+    {
+      "narration": "TRF/MAMA CHIDI/FOR FOODSTUFF",
+      "expected": "not_income",
+      "alsoOk": [
+        "unsure"
+      ],
+      "decidedBy": "rules",
+      "got": [
+        "not_income",
+        "not_income",
+        "not_income"
+      ]
+    },
+    {
+      "narration": "TRF/BOLAJI/PHONE SCREEN REPAIR",
+      "expected": "income",
+      "alsoOk": [],
+      "decidedBy": "ai",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/CHUKWUDI/PART PAYMENT FOR LAPTOP",
+      "expected": "ask",
+      "alsoOk": [
+        "income"
+      ],
+      "decidedBy": "rules",
+      "got": [
+        "income",
+        "income",
+        "income"
+      ]
+    },
+    {
+      "narration": "TRF/ESTHER/THANK YOU SO MUCH",
+      "expected": "ask",
+      "alsoOk": [
+        "not_income"
+      ],
+      "decidedBy": "ai",
+      "got": [
+        "unsure",
+        "unsure",
+        "unsure"
+      ]
+    }
+  ]
+}

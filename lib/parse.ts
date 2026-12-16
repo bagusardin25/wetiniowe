@@ -113,8 +113,15 @@ function findColumns(header: string[]): Cols | null {
   );
   const credit = idx(/credit|deposit|money\s*in|lodg|inflow|\bcr\b/, /card|debit\/credit|dr\/cr|cr\/dr/);
   const debit = idx(/debit|withdraw|money\s*out|outflow|\bdr\b/, /dr\/cr|cr\/dr|debit\/credit/);
-  const amount = idx(/^(?:trans(?:action)?|txn)?\s*(?:amount|amt)(?:\s*\((?:ngn|₦|naira)\))?$/);
-  const type = idx(/^(type|dr\/cr|cr\/dr|direction|debit\/credit|transaction type|posting type)$/);
+  let amount = idx(/^(?:trans(?:action)?|txn)?\s*(?:amount|amt)(?:\s*\((?:ngn|₦|naira)\))?$/);
+  let type = idx(/^(type|dr\/cr|cr\/dr|direction|debit\/credit|transaction type|posting type)$/);
+  // Wallet apps (e.g. OPay) print one signed column, "Debit/Credit (₦)": +5,000.00 in, -2,000.00 out.
+  // With no separate Credit or Amount column, that column holds the amounts, not a type label.
+  const signedCol = idx(/^(debit\s*\/\s*credit|credit\s*\/\s*debit|dr\s*\/\s*cr|cr\s*\/\s*dr)(?:\s*\((?:ngn|₦|n|naira)\))?$/);
+  if (credit < 0 && amount < 0 && signedCol >= 0) {
+    amount = signedCol;
+    if (type === signedCol) type = -1;
+  }
   if (date < 0 || narration < 0) return null;
   if (credit < 0 && amount < 0) return null;
   return { date, narration, counterparty, credit, debit, amount, type };

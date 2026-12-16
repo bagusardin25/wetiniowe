@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight, ChevronDown, Download, LoaderCircle, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowRight, Check, ChevronDown, Download, LoaderCircle, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { USE_MOCK } from "@/lib/api";
 import { groupBySender, groupLabel, REASON_LABEL, similarKey, totalsOf, type Totals } from "@/lib/classify";
 import { shortDate } from "@/lib/dates";
@@ -16,6 +17,25 @@ type Filter = "all" | Category;
 type Toast = { text: string; similarIds: string[]; category: Category; applied: boolean };
 
 const CATEGORY_WORD: Record<Category, string> = { income: "income", not_income: "not income", unsure: "unsure" };
+const TOAST_MS = 6000;
+
+/**
+ * Row order: lines that still need an answer first, then the ones the rules couldn't
+ * decide alone, then by date. It is computed once per AI result, not on every tap, so
+ * answering a line changes its stamp in place and the next line never jumps under
+ * the same finger.
+ */
+function rankOf(txns: ClassifiedTxn[]): Map<string, number> {
+  const pinned = (x: ClassifiedTxn) =>
+    x.category === "unsure" || x.source === "ai" || x.reason === "unknown" || x.reason === "gift_label_on_business";
+  const sorted = [...txns].sort(
+    (a, b) =>
+      Number(b.category === "unsure") - Number(a.category === "unsure") ||
+      Number(pinned(b)) - Number(pinned(a)) ||
+      a.date.localeCompare(b.date),
+  );
+  return new Map(sorted.map((x, i) => [x.id, i]));
+}
 
 function downloadSample(source: Extract<Source, { kind: "sample" }>) {
   const blob = new Blob([personaCSV(source.persona)], { type: "text/csv" });
@@ -126,25 +146,46 @@ export default function SortView({
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  // Answered lines stay open, so the card keeps its height and nothing shifts under your thumb.
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
   const t = useMemo(() => totalsOf(txns), [txns]);
   const groups = useMemo(() => groupBySender(txns), [txns]);
 
+  // Re-rank only when the AI status changes (adjusting state during render, as React recommends).
+  const [rankedFor, setRankedFor] = useState(ai);
+  const [rank, setRank] = useState(() => rankOf(txns));
+  if (rankedFor !== ai) {
+    setRankedFor(ai);
+    setRank(rankOf(txns));
+  }
+
   const rows = useMemo(() => {
     const list = filter === "all" ? txns : txns.filter((x) => x.category === filter);
-    // Lines the rules couldn't decide stay pinned on top, even after you answer
-    // them, so a tap changes the stamp in place instead of moving the row away.
-    const pinned = (x: ClassifiedTxn) =>
-      x.category === "unsure" || x.source === "ai" || x.reason === "unknown" || x.reason === "gift_label_on_business";
-    return [...list].sort(
-      (a, b) =>
-        Number(b.category === "unsure") - Number(a.category === "unsure") ||
-        Number(pinned(b)) - Number(pinned(a)) ||
-        a.date.localeCompare(b.date),
-    );
-  }, [txns, filter]);
+    return [...list].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  }, [txns, filter, rank]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  function toggleRow(id: string) {
+    if (kept.has(id)) {
+      setKept((k) => {
+        const next = new Set(k);
+        next.delete(id);
+        return next;
+      });
+      if (open === id) setOpen(null);
+      return;
+    }
+    setOpen(open === id ? null : id);
+  }
 
   function relabelOne(x: ClassifiedTxn, c: Category) {
     if (x.category === c) return;
+    setKept((k) => new Set(k).add(x.id));
     onRelabel([x.id], c);
     const key = similarKey(x.narration);
     const similarIds = txns.filter((o) => o.id !== x.id && o.category !== c && similarKey(o.narration) === key).map((o) => o.id);
@@ -163,10 +204,17 @@ export default function SortView({
     ["not_income", "Not income", t.counts.not_income],
   ];
 
-  const footer = (
-    <div className="space-y-2">
+  const toastBar = (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-30 flex justify-center px-4 lg:bottom-6"
+    >
       {toast && (
-        <div role="status" className="animate-rise flex flex-wrap items-center gap-2 rounded-2xl bg-ink p-3 text-sm text-receipt shadow-lg">
+        <div
+          key={toast.text}
+          className="animate-rise pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-2 rounded-2xl bg-ink p-3 text-sm text-receipt shadow-[0_12px_32px_rgb(22_19_15/0.28)]"
+        >
           <p className="min-w-[10rem] flex-1">{toast.text}</p>
           {!toast.applied && toast.similarIds.length > 0 && (
             <button
@@ -195,9 +243,18 @@ export default function SortView({
           </button>
         </div>
       )}
-      {t.counts.unsure > 0 && (
+    </div>
+  );
+
+  const footer = (
+    <div className="space-y-2">
+      {t.counts.unsure > 0 ? (
         <p className="text-center text-sm text-amber">
           {t.counts.unsure} unanswered {t.counts.unsure === 1 ? "line counts" : "lines count"} as income to be safe.
+        </p>
+      ) : (
+        <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-naira">
+          <Check className="size-4" aria-hidden /> All sorted. Next, your reliefs.
         </p>
       )}
       <Button className="w-full" onClick={onNext}>
@@ -208,7 +265,7 @@ export default function SortView({
 
   return (
     <div className="animate-rise">
-      <TopBar onBack={onBack} step="Step 2 of 4" title="Sort what came in" />
+      <TopBar onBack={onBack} step={2} title="Sort what came in" />
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         {source?.kind === "sample" ? (
@@ -226,7 +283,10 @@ export default function SortView({
             </button>
           </>
         ) : (
-          <span>{source?.kind === "file" ? source.name : "Pasted alerts"}</span>
+          <>
+            {source?.kind === "file" && source.sample && <SampleTag />}
+            <span className="min-w-0 truncate">{source?.kind === "file" ? source.name : "Pasted alerts"}</span>
+          </>
         )}
         {period && (
           <span className="font-mono text-xs text-ink-3">
@@ -314,13 +374,14 @@ export default function SortView({
                   </li>
                 )}
                 {rows.map((x) => {
-                  const expanded = open === x.id || x.category === "unsure";
+                  const expanded = open === x.id || x.category === "unsure" || kept.has(x.id);
+                  const checking = ai === "loading" && x.category === "unsure" && x.source !== "user";
                   return (
                     <li key={x.id} className={`rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"}`}>
                       <button
                         type="button"
                         aria-expanded={expanded}
-                        onClick={() => setOpen(open === x.id ? null : x.id)}
+                        onClick={() => toggleRow(x.id)}
                         className="flex w-full cursor-pointer items-start gap-3 p-3 text-left"
                       >
                         <span className="min-w-0 flex-1">
@@ -345,13 +406,20 @@ export default function SortView({
                       {expanded && (
                         <div className="border-t-2 border-dashed border-line px-3 pt-2 pb-3">
                           <p className="mb-2 text-sm text-ink-2">
+                            {checking && (
+                              <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-amber">
+                                <LoaderCircle className="size-3 animate-spin" aria-hidden />
+                                AI checking
+                              </span>
+                            )}
                             {x.source === "ai" && (
                               <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-ink-2">
                                 <Sparkles className="size-3" aria-hidden />
                                 AI suggestion{USE_MOCK ? " · demo" : ""}
                               </span>
                             )}
-                            {x.source === "user" ? "You decided this one." : x.explanation}
+                            {/* Same text before and after you answer, so the card never changes height under your thumb. */}
+                            {x.explanation}
                           </p>
                           <ChoiceButtons current={x.category} onPick={(c) => relabelOne(x, c)} />
                         </div>
@@ -415,7 +483,7 @@ export default function SortView({
             </ul>
           )}
 
-          <div className="sticky bottom-0 -mx-4 mt-6 bg-linear-to-t from-paper from-75% to-transparent px-4 pt-8 pb-4 sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-6 bg-linear-to-t from-paper from-75% to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
             {footer}
           </div>
         </div>
@@ -430,6 +498,8 @@ export default function SortView({
           {footer}
         </aside>
       </div>
+      {/* Portalled: the page's entrance animation would otherwise anchor `fixed` to the page, not the screen. */}
+      {typeof document !== "undefined" && createPortal(toastBar, document.body)}
     </div>
   );
 }

@@ -48,6 +48,18 @@ describe("parseStatementCSV", () => {
     expect(r.txns[0].amount).toBe(500_000);
   });
 
+  it("reads one signed Debit/Credit column as amounts (wallet apps like OPay)", () => {
+    const csv = [
+      "Trans. Time,Value Date,Description,Debit/Credit(₦),Balance After(₦),Channel",
+      "02 Jan 2026 10:12:44,02 Jan 2026,Transfer from GREY TECHNOLOGIES,\"+1,920,000.00\",\"2,004,310.55\",Transfer",
+      "02 Jan 2026 10:12:45,02 Jan 2026,Electronic Money Transfer Levy,-50.00,\"2,004,260.55\",Mobile",
+    ].join("\n");
+    const r = parseStatementCSV(csv);
+    expect(r.txns).toHaveLength(1);
+    expect(r.txns[0]).toMatchObject({ date: "2026-01-02", narration: "Transfer from GREY TECHNOLOGIES", amount: 1_920_000 });
+    expect(r.skippedDebits).toBe(1);
+  });
+
   it("handles UTF-8 BOM, Amount (₦) headers, +₦ inflows, and combines To / From with Description", () => {
     const csv =
       "\uFEFFDate/Time,To / From,Description,Amount (₦)\n" +

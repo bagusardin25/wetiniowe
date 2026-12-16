@@ -27,7 +27,7 @@ const MYTHS = [
 export default function Myths() {
   return (
     <section aria-labelledby="myths" className="mt-12">
-      <h2 id="myths" className="font-display text-2xl font-bold">
+      <h2 id="myths" className="scroll-mt-6 font-display text-2xl font-bold">
         Wetin be true?
       </h2>
       <ul className="mt-4 grid gap-3 lg:grid-cols-2">
