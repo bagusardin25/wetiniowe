@@ -17,6 +17,8 @@ export interface FoundGroup {
   /** What goes into the yearly field: `total`, or scaled to 12 months for repeat payments in a part-year statement. */
   annual: number;
   projected: boolean;
+  /** Paid to a property company without saying "rent": shown as "looks like rent" for the user to confirm. */
+  likely?: boolean;
 }
 
 interface Pattern {
@@ -33,8 +35,9 @@ const PATTERNS: Pattern[] = [
   },
   {
     field: "annualRent",
-    test: /\b(RENT|LANDLORD|TENANCY|HOUSE RENT)\b/,
-    not: /\b(CAR|BUS|CAMERA|EQUIPMENT|GENERATOR|CHAIRS?|CANOPY|TABLES?)\b/,
+    test: /\b(RENT|RENTS|LANDLORD|TENANCY|HOUSE RENT)\b/,
+    // Fees around a tenancy are not rent; neither is renting a car or chairs for a party.
+    not: /\b(CAR|BUS|CAMERA|EQUIPMENT|GENERATOR|CHAIRS?|CANOPY|TABLES?|CAUTION|AGENCY|AGENT|AGREEMENT|LEGAL|SERVICE CHARGE|INSPECTION)\b/,
   },
   {
     field: "pensionAnnual",
@@ -69,20 +72,40 @@ export const RELIEF_FIELD_LABEL: Record<ReliefField, string> = {
   businessExpensesAnnual: "Work costs",
 };
 
+const norm = (narration: string) => ` ${narration.toUpperCase().replace(/[._/|-]+/g, " ")} `;
+
 export function reliefFieldOf(narration: string): ReliefField | null {
-  const n = ` ${narration.toUpperCase().replace(/[._/|-]+/g, " ")} `;
+  const n = norm(narration);
   for (const p of PATTERNS) if (p.test.test(n) && !(p.not && p.not.test(n))) return p.field;
   return null;
 }
+
+// A big payment to a property company, with no word saying what it was for.
+const PROPERTY = /\b(PROPERTIES|PROPERTY|ESTATES?|APARTMENTS?|HOMES|REALTY|REALTORS?|HOUSING|LODGE|RESIDENCES?)\b/;
+const NOT_RENT = /\b(DUES?|LEVY|SECURITY|POWER|ELECTRICITY|WATER|DIESEL|WASTE|SERVICE|CAUTION|AGENCY|AGENT|LEGAL|INSPECTION|FORM|LAND|PLOT|SURVEY|DEPOSIT)\b/;
+export const LIKELY_RENT_MIN = 100_000;
+
+/** True for "TRANSFER TO JABI LAKE APARTMENTS" of ₦100k or more: maybe rent, so the user decides. */
+export function looksLikeRent(narration: string, amount: number): boolean {
+  const n = norm(narration);
+  return amount >= LIKELY_RENT_MIN && PROPERTY.test(n) && !NOT_RENT.test(n);
+}
+
+const MONTH_WORDS = /\b(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)\b/g;
+
+/** Group key: monthly rent "FOR MARCH", "FOR APRIL" is one payee, not twelve. */
+const groupKey = (narration: string) => similarKey(narration).replace(MONTH_WORDS, "").replace(/\s+/g, " ").trim();
 
 /** Group the outflows that look like reliefs. Repeat payments in a part-year statement are scaled to 12 months. */
 export function detectReliefs(outflows: Txn[], period: StatementPeriod | null): FoundGroup[] {
   const groups = new Map<string, FoundGroup>();
   for (const t of outflows) {
-    const field = reliefFieldOf(t.narration);
+    const sure = reliefFieldOf(t.narration);
+    const likely = !sure && looksLikeRent(t.narration, t.amount);
+    const field = sure ?? (likely ? "annualRent" : null);
     if (!field) continue;
-    const key = `${field}:${similarKey(t.narration)}`;
-    const g = groups.get(key) ?? { key, field, label: t.narration.replace(/\s+/g, " ").trim(), lines: [], total: 0, annual: 0, projected: false };
+    const key = `${field}:${likely ? "likely:" : ""}${groupKey(t.narration)}`;
+    const g = groups.get(key) ?? { key, field, label: t.narration.replace(/\s+/g, " ").trim(), lines: [], total: 0, annual: 0, projected: false, ...(likely ? { likely } : {}) };
     g.lines.push(t);
     g.total += t.amount;
     groups.set(key, g);
@@ -95,6 +118,15 @@ export function detectReliefs(outflows: Txn[], period: StatementPeriod | null): 
       return { ...g, total: Math.round(g.total), annual: Math.round(projected ? (g.total * 12) / months : g.total), projected };
     })
     .sort((a, b) => FIELD_ORDER.indexOf(a.field) - FIELD_ORDER.indexOf(b.field) || b.annual - a.annual);
+}
+
+/**
+ * Groups that start unticked: "looks like rent" when the statement already shows a
+ * payment that says rent. With no such payment, the likely one is the best guess and starts ticked.
+ */
+export function defaultOff(groups: FoundGroup[]): string[] {
+  const sureRent = groups.some((g) => g.field === "annualRent" && !g.likely);
+  return sureRent ? groups.filter((g) => g.likely).map((g) => g.key) : [];
 }
 
 /** Set each relief field to the sum of the groups that are switched on. Fields with no group are left alone. */

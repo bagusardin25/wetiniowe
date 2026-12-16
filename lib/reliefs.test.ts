@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DETAILS } from "./defaults";
-import { applyFound, detectReliefs, reliefFieldOf } from "./reliefs";
+import { applyFound, defaultOff, detectReliefs, looksLikeRent, reliefFieldOf } from "./reliefs";
 import { PERSONAS } from "./samples";
 import type { Txn } from "./types";
 
@@ -93,5 +93,39 @@ describe("sample people", () => {
     const found = detectReliefs(p.outflows, { from: "2026-01-01", to: "2026-12-12", months: 12 });
     const d = applyFound({ ...DEFAULT_DETAILS, businessExpensesAnnual: 0 }, found, () => true);
     expect(d).toMatchObject(expected);
+  });
+});
+
+describe("rent from money out", () => {
+  it.each(["CAUTION FEE FOR RENT", "AGENCY FEE - HOUSE RENT", "LEGAL/AGREEMENT FEE RENT", "SERVICE CHARGE RENT 2026"])("does not count %s as rent", (narration) =>
+    expect(reliefFieldOf(narration)).toBeNull(),
+  );
+
+  it("treats a big payment to a property company as likely rent, and estate dues as not", () => {
+    expect(looksLikeRent("TRANSFER TO JABI LAKE APARTMENTS", 900_000)).toBe(true);
+    expect(looksLikeRent("TRF TO ADEWALE PROPERTIES LTD", 650_000)).toBe(true);
+    expect(looksLikeRent("LEKKI GARDENS ESTATE DUES", 150_000)).toBe(false);
+    expect(looksLikeRent("TRANSFER TO JABI LAKE APARTMENTS", 20_000)).toBe(false);
+  });
+
+  it("groups monthly rent into one line and fills the rent field", () => {
+    const months = ["JAN", "FEB", "MARCH", "APRIL"];
+    const found = detectReliefs(
+      months.map((m, i) => out(`2026-0${i + 1}-01`, `HOUSE RENT FOR ${m} - MR BELLO`, 150_000)),
+      { from: "2026-01-01", to: "2026-04-30", months: 4 },
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ field: "annualRent", total: 600_000, annual: 1_800_000, projected: true });
+  });
+
+  it("starts a likely-rent payment unticked only when another payment says rent", () => {
+    const sure = out("2026-02-02", "TRANSFER TO ADEWALE PROPERTIES - RENT 2026", 650_000);
+    const likely = out("2026-06-01", "TRANSFER TO JABI LAKE APARTMENTS", 900_000);
+    const both = detectReliefs([sure, likely], null);
+    expect(defaultOff(both)).toEqual([both.find((g) => g.likely)!.key]);
+    const alone = detectReliefs([likely], null);
+    expect(alone[0].likely).toBe(true);
+    expect(defaultOff(alone)).toEqual([]);
+    expect(applyFound(DEFAULT_DETAILS, alone, () => true).annualRent).toBe(900_000);
   });
 });
