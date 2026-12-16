@@ -168,7 +168,7 @@ describe("statement layouts from Nigerian banks and wallets", () => {
   }
 });
 
-type Alert = { bank: string; text: string; amount: number | null; date?: string; narration?: RegExp };
+type Alert = { bank: string; text: string; amount: number | null; date?: string; narration?: string };
 
 const ALERTS: Alert[] = [
   {
@@ -176,77 +176,91 @@ const ALERTS: Alert[] = [
     text: "Acct: 01******89\nAmt: NGN50,000.00 CR\nDesc: TRANSFER FROM BOLA ADE/BRANDING DEPOSIT\nAvail Bal: NGN120,450.00\nDate: 2026-12-10 10:15 AM",
     amount: 50_000,
     date: "2026-12-10",
-    narration: /BOLA ADE/,
+    narration: "TRANSFER FROM BOLA ADE/BRANDING DEPOSIT",
   },
   {
     bank: "Access Bank",
     text: "Credit\nAmt:NGN5,000.00\nAcc:012**456\nDesc:NIP/TRF FROM ZAINAB/LOGO\nDate:10/12/2026\nAvail Bal:NGN25,000.00",
     amount: 5_000,
     date: "2026-12-10",
-    narration: /ZAINAB/,
+    narration: "NIP/TRF FROM ZAINAB/LOGO",
   },
   {
     bank: "Zenith Bank",
     text: "Acct:22XXXXX01\nDT:11/12/2026 10:15:22\nCR Amt:75,000.00\nDesc:TRF FROM KUNLE ADE\nBal:180,000.00",
     amount: 75_000,
     date: "2026-12-11",
-    narration: /KUNLE ADE/,
+    narration: "TRF FROM KUNLE ADE",
   },
   {
     bank: "First Bank",
     text: "Txn: Credit\nAc: 30XXXX1234\nAmt: NGN30,000.00\nDes: TRF FROM DAPO OYE\nDate: 12-Dec-2026 09:41\nBal: NGN90,000.00",
     amount: 30_000,
     date: "2026-12-12",
-    narration: /DAPO OYE/,
+    narration: "TRF FROM DAPO OYE",
   },
   {
     bank: "UBA",
     text: "Txn: Credit\nAc:20XXXX5678\nAmt:NGN18,500.00\nDes:NIP CR/IFEOMA/UGC VIDEO\nDate:12-Dec-2026 14:02\nBal:NGN40,000.00",
     amount: 18_500,
     date: "2026-12-12",
-    narration: /IFEOMA/,
+    narration: "NIP CR/IFEOMA/UGC VIDEO",
   },
   {
     bank: "Stanbic IBTC",
     text: "Your a/c ***1234 has been credited with NGN150,000.00 on 13-Dec-2026. Desc: INTERBANK CREDIT FROM YEMI. Avail Bal: NGN160,000.00",
     amount: 150_000,
     date: "2026-12-13",
-    narration: /YEMI/,
+    narration: "INTERBANK CREDIT FROM YEMI",
   },
   {
     bank: "Wema / ALAT",
     text: "Txn:CR\nAcct:023****890\nAmt:NGN22,000.00\nDesc:TRF FROM SADE BELLO\nDate:13/12/2026 08:30\nBal:NGN30,000.00",
     amount: 22_000,
     date: "2026-12-13",
-    narration: /SADE BELLO/,
+    narration: "TRF FROM SADE BELLO",
   },
   {
     bank: "OPay push",
     text: "You've received ₦15,000.00 from IBRAHIM MUSA on 14 Dec 2026.",
     amount: 15_000,
     date: "2026-12-14",
-    narration: /IBRAHIM MUSA/,
+    narration: "IBRAHIM MUSA",
   },
   {
     bank: "PalmPay push",
     text: "You have received NGN 12,000.00 from KEMI ADEYEMI. 14/12/2026 11:11",
     amount: 12_000,
     date: "2026-12-14",
-    narration: /KEMI ADEYEMI/,
+    narration: "KEMI ADEYEMI",
   },
   {
     bank: "Kuda push",
     text: "You just got ₦60,000 from SEUN BAKARE - thumbnail designs. 15 Dec 2026",
     amount: 60_000,
     date: "2026-12-15",
-    narration: /SEUN BAKARE/,
+    narration: "SEUN BAKARE - thumbnail designs",
   },
   {
     bank: "Moniepoint push",
     text: "Credit Alert! ₦8,500.00 from TOBI LAWAL has landed in your Moniepoint account. 15/12/2026",
     amount: 8_500,
     date: "2026-12-15",
-    narration: /TOBI LAWAL/,
+    narration: "TOBI LAWAL",
+  },
+  {
+    bank: "Zenith Bank (description before the amount)",
+    text: "Acct:22XXXXX01\nDT:11/12/2026 09:02:10\nDesc:TRF FROM ACME LTD RETAINER\nCR Amt:350,000.00\nBal:400,000.00",
+    amount: 350_000,
+    date: "2026-12-11",
+    narration: "TRF FROM ACME LTD RETAINER",
+  },
+  {
+    bank: "UBA (no description line)",
+    text: "Txn: Credit\nAcct:101XXXX234\nAmt:NGN20,000.00\nDate:12-Dec-2026 10:01\nBal:NGN90,000.00",
+    amount: 20_000,
+    date: "2026-12-12",
+    narration: "(no description)",
   },
   {
     bank: "GTBank debit (skipped)",
@@ -267,7 +281,8 @@ describe("SMS and push alerts from Nigerian banks and wallets", () => {
       expect(r.txns).toHaveLength(1);
       expect(r.txns[0].amount).toBe(a.amount);
       if (a.date) expect(r.txns[0].date).toBe(a.date);
-      if (a.narration) expect(r.txns[0].narration).toMatch(a.narration);
+      // The description alone: no "Avail", "CR Amt:", account number or balance riding along.
+      if (a.narration) expect(r.txns[0].narration).toBe(a.narration);
     });
   }
 

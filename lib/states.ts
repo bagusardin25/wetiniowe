@@ -13,7 +13,8 @@ interface VerifiedIRS {
 const VERIFIED: Partial<Record<StateCode, VerifiedIRS>> = {
   LA: { irs: "Lagos State Internal Revenue Service (LIRS)", portalName: "LIRS eTax", portalUrl: "https://etax.lirs.net" },
   FC: { irs: "FCT Internal Revenue Service (FCT-IRS)", portalName: "FCT-IRS Portal", portalUrl: "https://fctirs.gov.ng" },
-  KW: { irs: "Kwara State Internal Revenue Service (KW-IRS)", portalName: "KW-IRS Self Service", portalUrl: "https://selfservice.kwirs.com" },
+  // selfservice.kwirs.com answers only some of the time; the agency page that links to it is steady.
+  KW: { irs: "Kwara State Internal Revenue Service (KW-IRS)", portalName: "KW-IRS Self-Service Portal", portalUrl: "https://kwirs.com/services/self-service-portal" },
   RI: { irs: "Rivers State Internal Revenue Service (RIRS)", portalName: "RIVTAMIS", portalUrl: "https://rivtamis.riversbirs.gov.ng" },
   OY: { irs: "Oyo State Internal Revenue Service (OYSIRS)", portalName: "OYSIRS Self-Service", portalUrl: "https://selfservice.oyostatebir.com" },
   OG: { irs: "Ogun State Internal Revenue Service (OGIRS)", portalName: "OGIRS Portal", portalUrl: "https://ogirs.ogunstate.gov.ng" },

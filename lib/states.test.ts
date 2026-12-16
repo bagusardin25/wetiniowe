@@ -9,7 +9,7 @@ describe("STATES", () => {
   it("includes verified official HTTPS portals for major Nigerian states", () => {
     expect(stateInfo("LA")).toMatchObject({ portalName: "LIRS eTax", portalUrl: "https://etax.lirs.net" });
     expect(stateInfo("FC")).toMatchObject({ portalName: "FCT-IRS Portal", portalUrl: "https://fctirs.gov.ng" });
-    expect(stateInfo("KW")).toMatchObject({ portalName: "KW-IRS Self Service", portalUrl: "https://selfservice.kwirs.com" });
+    expect(stateInfo("KW")).toMatchObject({ portalName: "KW-IRS Self-Service Portal", portalUrl: "https://kwirs.com/services/self-service-portal" });
     const withPortals = STATES.filter((s) => s.portalUrl);
     expect(withPortals.length).toBeGreaterThanOrEqual(12);
     for (const s of withPortals) {

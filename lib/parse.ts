@@ -370,6 +370,14 @@ export async function parseStatementSpreadsheet(buffer: ArrayBuffer): Promise<Pa
 const CREDIT_RE = /\b(credit(?:ed)?|cr\b|received|money\s*in|inflow|deposit(?:ed)?|(?:just\s+)?got\s+(?=[₦$£€]|NGN|USD|GBP|EUR|N\s*\d|\d)|landed|sent\s+you|paid\s+you)/i;
 const DEBIT_RE = /\b(debit(?:ed)?|dr\b|sent(?!\s+you)|withdrawal|money\s*out|outflow|purchase|airtime)/i;
 
+// Labels that end an alert's description: "Desc: TRF FROM BOLA Avail Bal: …", "… CR Amt:350,000", "… DT:11/12/2026".
+const ALERT_LABEL = String.raw`(?:avail(?:able)?\.?\s*bal(?:ance)?|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|(?:cr|dr)\s*amt|amt|amount|date|dt|time|acct|acc|ac|a\/c|txn|ref|reference|session\s*id)`;
+const DESC_RE = new RegExp(String.raw`(?:\b(?:desc(?:ription)?|narration|narr|details|remarks?)\b\s*:?|\bdes\s*:)\s*(.+?)(?=\s+${ALERT_LABEL}\s*:|\s*$)`, "i");
+const PARTY_END = String.raw`(?=\s+(?:on|at|date|bal|balance|ref|has|have|is|was|into|in\s+your|just|landed|via)\b|\s+${ALERT_LABEL}\s*:|[.]|$)`;
+const FROM_RE = new RegExp(String.raw`\bfrom\s+(.+?)${PARTY_END}`, "i");
+const TO_RE = new RegExp(String.raw`\bto\s+(.+?)${PARTY_END}`, "i");
+const LABEL_VALUE_RE = new RegExp(String.raw`\b${ALERT_LABEL}\s*:\s*\S+(?:\s+(?:CR|DR|AM|PM)\b)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?)?`, "gi");
+
 /** "Avail Bal: NGN120,450.00" is part of the alert above it, never the start of a new one. */
 const BALANCE_LINE = /^(?:avail(?:able)?\.?\s*bal(?:ance)?|a\/?bal|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|new\s*bal(?:ance)?)\b/i;
 
@@ -427,10 +435,10 @@ export function parseAlerts(text: string): ParseResult {
     const rawAmount = amtByLabel?.[2] ?? amtByCur?.[2] ?? amtByNum?.[1] ?? null;
     const lineCurrency = currencyCode(amtByLabel?.[1] ?? amtByLabel?.[3] ?? amtByCur?.[1] ?? amtByNum?.[2]);
     const amount = rawAmount ? parseAmount(rawAmount) : null;
-    const descMatch =
-      b.match(/(?:desc|narration|details|remark|description)\s*:?\s*(.+?)(?=\s+(?:date|bal|balance|avail|time|amt|acct)\b\s*:|$)/i) ??
-      b.match(isCredit ? /\bfrom\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i : /\bto\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i);
-    const narration = (descMatch ? descMatch[1] : b).replace(/\s+/g, " ").trim().slice(0, 120);
+    const descMatch = b.match(DESC_RE) ?? b.match(isCredit ? FROM_RE : TO_RE);
+    // No description label and no "from": drop the label:value pairs (Acct, Amt, Bal, Date…) and keep what is left.
+    const leftover = b.replace(LABEL_VALUE_RE, " ").replace(/\s+/g, " ").trim();
+    const narration = (descMatch ? descMatch[1] : leftover || "(no description)").replace(/\s+/g, " ").replace(/[\s.,;:|-]+$/, "").trim().slice(0, 120);
     const date = parseDate(b) ?? "";
     if (!isCredit || amount == null || amount <= 0) {
       if (amount != null) {
