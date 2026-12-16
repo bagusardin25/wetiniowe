@@ -21,7 +21,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
-    "samples:pdf": "node scripts/make-sample-pdfs.mjs"
+    "samples:pdf": "node scripts/make-sample-pdfs.mjs",
+    "eval:demo": "vitest run --config vitest.eval.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
