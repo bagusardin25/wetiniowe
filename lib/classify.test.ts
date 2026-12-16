@@ -44,6 +44,16 @@ describe("classifyByRules", () => {
     expect(r.category).toBe("unsure");
     expect(r.reason).toBe("gift_label_on_business");
   });
+
+  it("handles work support vs family support, POS transfers from family, and school fees accurately", () => {
+    expect(t("TRF FROM CHUKWU - IT SUPPORT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("MONTHLY TECH SUPPORT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("CUSTOMER SUPPORT RETAINER")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("POS TRANSFER FROM MUMMY UPKEEP")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("PAYMENT FOR SCHOOL FEES")).toMatchObject({ category: "not_income", reason: "family_support" });
+    expect(t("PAYMENT FOR WEDDING SHOOT")).toMatchObject({ category: "income", reason: "client_payment" });
+    expect(t("TRF FROM DADDY SCHOOL FEES SUPPORT")).toMatchObject({ category: "not_income", reason: "family_support" });
+  });
 });
 
 describe("similarKey / groupBySender", () => {
@@ -72,5 +82,12 @@ describe("redactNarration", () => {
     expect(redactNarration("ACCT 01******89 +234-803-123-4567 NIP20260314009911 COMMUNICATIONS")).toBe(
       "ACCT [acct] [phone] [ref] COMMUNICATIONS",
     );
+  });
+
+  it("keeps work descriptions after '/' intact when the sender precedes the slash", () => {
+    expect(redactNarration("TRF FROM ADEKUNLE BOLA / GRAPHICS")).toBe("TRF FROM [NAME] / GRAPHICS");
+    expect(redactNarration("TRF FROM OLA / COPYWRITING")).toBe("TRF FROM [NAME] / COPYWRITING");
+    expect(redactNarration("TOBI BALOGUN — UI/UX design")).toBe("[NAME] — UI/UX design");
+    expect(redactNarration(redactNarration("TRF FROM ADEKUNLE BOLA / GRAPHICS"))).toBe("TRF FROM [NAME] / GRAPHICS");
   });
 });

@@ -84,6 +84,59 @@ export function buildUserMessage(items: ClassifyItem[]): string {
   return `Label these credit lines:\n${JSON.stringify(items)}`;
 }
 
+/**
+ * Deduplicate identical redacted narrations before calling the model (saves tokens and latency
+ * on recurring lines like repeated "TRF FROM [NAME]"), then fan the model's output back out to every id.
+ */
+export function dedupeClassifyItems(items: ClassifyItem[]): {
+  unique: ClassifyItem[];
+  expand: (res: ClassifyResponse) => ClassifyResponse;
+} {
+  const unique: ClassifyItem[] = [];
+  const keyToRep = new Map<string, string>();
+  const idToRep = new Map<string, string>();
+  for (const item of items) {
+    const key = item.narration.toUpperCase();
+    let rep = keyToRep.get(key);
+    if (!rep) {
+      rep = item.id;
+      keyToRep.set(key, rep);
+      unique.push(item);
+    }
+    idToRep.set(item.id, rep);
+  }
+  return {
+    unique,
+    expand(res: ClassifyResponse): ClassifyResponse {
+      const byRep = new Map(res.results.map((r) => [r.id, r]));
+      return {
+        results: items.map(({ id }) => {
+          const hit = byRep.get(idToRep.get(id) ?? id);
+          if (!hit) return { id, category: "unsure", reason: "unknown", confidence: 0.3, explanation: UNSURE_FALLBACK };
+          return { ...hit, id };
+        }),
+      };
+    },
+  };
+}
+
+/** Reject cross-site browser requests in production while allowing same-origin and local CLI evals. */
+export function isAllowedOrigin(request: Request, isProd = process.env.NODE_ENV === "production"): boolean {
+  if (!isProd) return true;
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "same-site" && fetchSite !== "none") return false;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    try {
+      if (host && new URL(origin).host !== host) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 const UNSURE_FALLBACK = "We couldn't tell from the narration alone. Was this for work, or personal?";
 
 /**

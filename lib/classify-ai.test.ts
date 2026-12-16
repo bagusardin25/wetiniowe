@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRateLimiter, MAX_ITEMS, parseClassifyRequest, sanitizeResults } from "./classify-ai";
+import { createRateLimiter, dedupeClassifyItems, isAllowedOrigin, MAX_ITEMS, parseClassifyRequest, sanitizeResults } from "./classify-ai";
 
 describe("parseClassifyRequest", () => {
   it("accepts valid items and redacts narrations again on the server", () => {
@@ -61,5 +61,49 @@ describe("createRateLimiter", () => {
     expect([allow("ip", 0), allow("ip", 10), allow("ip", 20)]).toEqual([true, true, false]);
     expect(allow("other", 20)).toBe(true);
     expect(allow("ip", 1500)).toBe(true);
+  });
+});
+
+describe("dedupeClassifyItems", () => {
+  it("deduplicates identical narrations before calling the model and fans results back out to every id", () => {
+    const items = [
+      { id: "a", narration: "TRF FROM [NAME]", amount: 50_000 },
+      { id: "b", narration: "NIP/GTB/[NAME]/LOGO WORK", amount: 85_000 },
+      { id: "c", narration: "trf from [name]", amount: 60_000 },
+    ];
+    const { unique, expand } = dedupeClassifyItems(items);
+    expect(unique.map((x) => x.id)).toEqual(["a", "b"]);
+    const expanded = expand({
+      results: [
+        { id: "a", category: "unsure", reason: "unknown", confidence: 0.3, explanation: "Only a name." },
+        { id: "b", category: "income", reason: "client_payment", confidence: 0.9, explanation: "Logo work." },
+      ],
+    });
+    expect(expanded.results).toEqual([
+      { id: "a", category: "unsure", reason: "unknown", confidence: 0.3, explanation: "Only a name." },
+      { id: "b", category: "income", reason: "client_payment", confidence: 0.9, explanation: "Logo work." },
+      { id: "c", category: "unsure", reason: "unknown", confidence: 0.3, explanation: "Only a name." },
+    ]);
+  });
+});
+
+describe("isAllowedOrigin", () => {
+  it("blocks cross-site browser requests in production and allows same-origin", () => {
+    const same = new Request("https://wetiniowe.vercel.app/api/classify", {
+      method: "POST",
+      headers: { host: "wetiniowe.vercel.app", origin: "https://wetiniowe.vercel.app", "sec-fetch-site": "same-origin" },
+    });
+    const crossSite = new Request("https://wetiniowe.vercel.app/api/classify", {
+      method: "POST",
+      headers: { host: "wetiniowe.vercel.app", origin: "https://evil.example", "sec-fetch-site": "cross-site" },
+    });
+    const foreignOrigin = new Request("https://wetiniowe.vercel.app/api/classify", {
+      method: "POST",
+      headers: { host: "wetiniowe.vercel.app", origin: "https://other.example" },
+    });
+    expect(isAllowedOrigin(same, true)).toBe(true);
+    expect(isAllowedOrigin(crossSite, true)).toBe(false);
+    expect(isAllowedOrigin(foreignOrigin, true)).toBe(false);
+    expect(isAllowedOrigin(crossSite, false)).toBe(true);
   });
 });
