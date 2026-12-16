@@ -1,14 +1,21 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { Check, CheckSquare, ClipboardCopy, LoaderCircle, PencilLine, RotateCcw, Share2, Square } from "lucide-react";
+import { CalendarPlus, Check, CheckSquare, ClipboardCopy, FileDown, LoaderCircle, MessageCircle, PencilLine, RotateCcw, Share2, Smartphone, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { savingPlan } from "@/lib/dates";
 import { estimate, filingSummary } from "@/lib/estimate";
+import { deadlineICS, downloadText, taxPackCSV, whatsappShareUrl } from "@/lib/export";
 import { naira, nairaShort, percent } from "@/lib/money";
+import type { FoundGroup } from "@/lib/reliefs";
 import { stateInfo } from "@/lib/states";
 import { TAX_YEAR } from "@/lib/tax";
 import type { ClassifiedTxn, Details, StatementPeriod } from "@/lib/types";
+import BandTimeline from "./BandTimeline";
+import { useT, type T } from "./i18n";
 import type { Source } from "./WetinApp";
+import WhatIf from "./WhatIf";
+import { useToday } from "./useToday";
 import { AnimatedNumber, useReducedMotion } from "./motion";
 import { Button, SampleTag, TopBar } from "./ui";
 
@@ -25,7 +32,7 @@ function Line({ label, value, strong = false, tone }: { label: string; value: st
   );
 }
 
-function MythCost({ mythTax, realTax, cost, who }: { mythTax: number; realTax: number; cost: number; who: string }) {
+function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax: number; cost: number; who: string; t: T }) {
   const reduced = useReducedMotion();
   const [settled, setSettled] = useState(false);
 
@@ -47,30 +54,30 @@ function MythCost({ mythTax, realTax, cost, who }: { mythTax: number; realTax: n
 
   return (
     <section aria-labelledby="myth-cost" className="rounded-2xl border-2 border-ink bg-receipt p-5 shadow-[0_4px_0_0_var(--color-ink)]">
-      <p className="font-mono text-xs uppercase tracking-widest text-ink-3">The &quot;every transfer is taxed&quot; myth</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-ink-3">{t("The \"every transfer is taxed\" myth")}</p>
       {cost > 0 ? (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
-          Would have cost {who}{" "}
+          {who === "you" ? t("Would have cost you") : t("Would have cost {who}", { who })}{" "}
           <span className="marker marker-draw" style={delayStyle(340)}>
             <AnimatedNumber value={cost} from={0} format={naira} duration={680} delay={200} />
           </span>
         </h2>
       ) : (
         <h2 id="myth-cost" className="mt-1 font-display text-2xl leading-tight font-extrabold">
-          Everything that came in is income, so the myth changes nothing here.
+          {t("Everything that came in is income, so the myth changes nothing here.")}
         </h2>
       )}
       <dl className="mt-4 space-y-3 text-sm">
         <div>
           <div className="flex justify-between gap-3">
-            <dt>If every naira that came in was taxed</dt>
+            <dt>{t("If every naira that came in was taxed")}</dt>
             <dd className="font-mono font-bold text-stamp tabular-nums">{naira(mythTax)}</dd>
           </div>
           <div className="mt-1 h-3 rounded-full bg-stamp" />
         </div>
         <div>
           <div className="flex justify-between gap-3">
-            <dt>What the law actually counts</dt>
+            <dt>{t("What the law actually counts")}</dt>
             <dd className="font-mono font-bold text-naira">
               <AnimatedNumber value={realTax} from={mythTax} format={naira} duration={760} delay={160} />
             </dd>
@@ -83,7 +90,7 @@ function MythCost({ mythTax, realTax, cost, who }: { mythTax: number; realTax: n
           </div>
         </div>
       </dl>
-      <p className="mt-3 text-xs text-ink-3">Same reliefs on both sides. The only difference is sorting income from money that just moved.</p>
+      <p className="mt-3 text-xs text-ink-3">{t("Same reliefs on both sides. The only difference is sorting income from money that just moved.")}</p>
     </section>
   );
 }
@@ -93,6 +100,11 @@ export default function Receipt({
   details,
   period,
   source,
+  accounts,
+  found,
+  foundOff,
+  remember,
+  onRemember,
   onBack,
   onStartOver,
 }: {
@@ -100,13 +112,28 @@ export default function Receipt({
   details: Details;
   period: StatementPeriod | null;
   source: Source | null;
+  accounts: string[];
+  found: FoundGroup[];
+  foundOff: string[];
+  remember: boolean;
+  onRemember: (on: boolean) => void;
   onBack: () => void;
   onStartOver: () => void;
 }) {
+  const { t } = useT();
   const e = useMemo(() => estimate(txns, details, period), [txns, details, period]);
   const { totals, result: r } = e;
   const state = stateInfo(details.state);
-  const owesNothing = r.totalTax === 0;
+  const owesNothing = e.toPay === 0;
+  // Before the browser reports today's date, plan from the start of the tax year.
+  const today = useToday() ?? `${TAX_YEAR}-01-01`;
+  const plan = savingPlan(e.toPay, today);
+  const planText =
+    plan.months === 0
+      ? t("The deadline has passed: pay it as soon as you can.")
+      : plan.months === 1
+        ? t("Pay it all this month, before 31 March.")
+        : t("Set aside {month} a month for the {n} months left ({from} – {to}).", { month: naira(plan.perMonth), n: plan.months, from: plan.from, to: plan.to });
   const who = source?.kind === "sample" ? source.persona.name : "you";
 
   const [hideAmounts, setHideAmounts] = useState(false);
@@ -137,6 +164,22 @@ export default function Receipt({
     }
   }
 
+  function whatsapp() {
+    window.open(whatsappShareUrl({ countsShare: e.countsShare, mythCost: e.mythCost, hideAmounts, site: SITE }), "_blank", "noopener,noreferrer");
+  }
+
+  function calendar() {
+    downloadText("wetiniowe-file-2026-tax.ics", deadlineICS({ irs: state.irs, taxDue: e.toPay, setAside: plan.perMonth }), "text/calendar");
+  }
+
+  function taxPack() {
+    downloadText(
+      "wetiniowe-2026-tax-pack.csv",
+      taxPackCSV(e, txns, found, (k) => !foundOff.includes(k), state.name),
+      "text/csv;charset=utf-8",
+    );
+  }
+
   async function copySummary() {
     try {
       await navigator.clipboard.writeText(filingSummary(e, details, state.name, state.irs, naira));
@@ -148,21 +191,26 @@ export default function Receipt({
   }
 
   const steps = [
-    `Confirm your Tax ID with ${state.irs}.`,
-    "Keep proof: rent receipt or tenancy agreement, pension statements, invoices and platform payout reports.",
-    `File your ${TAX_YEAR} self-assessment return with ${state.irs} by 31 March 2027, even if you owe ₦0.`,
+    t("Confirm your Tax ID with {irs}.", { irs: state.irs }),
+    t("Keep proof: rent receipt or tenancy agreement, pension statements, invoices and platform payout reports."),
+    t("File your {year} self-assessment return with {irs} by 31 March 2027, even if you owe ₦0.", { year: TAX_YEAR, irs: state.irs }),
     owesNothing
-      ? "Nothing to pay this year. Check again if your income grows."
-      : `Pay ${naira(r.totalTax)} before the deadline, and set aside ${naira(r.monthlySetAside)} a month from January.`,
+      ? t("Nothing to pay this year. Check again if your income grows.")
+      : `${t("Pay {tax} by 31 March 2027.", { tax: naira(e.toPay) })} ${planText}`,
   ];
 
   return (
     <div className="animate-rise">
-      <TopBar onBack={onBack} step={4} title="Your tax receipt" />
+      <TopBar onBack={onBack} step={4} title={t("Your tax receipt")} />
 
       {(source?.kind === "sample" || (source?.kind === "file" && source.sample)) && (
         <p className="mb-3 flex items-center gap-2 text-sm text-ink-2">
-          <SampleTag /> {source.kind === "sample" ? `${source.persona.name}'s statement` : "This statement"} is made up for this demo.
+          <SampleTag />{" "}
+          {source.kind === "sample"
+            ? t("{name}'s statement is made up for this demo.", { name: source.persona.name })
+            : accounts.length > 1
+              ? t("These statements are made up for this demo.")
+              : t("This statement is made up for this demo.")}
         </p>
       )}
 
@@ -173,35 +221,40 @@ export default function Receipt({
             <article aria-label="Tax receipt" className="receipt animate-print px-5 pt-9 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
               <header className="receipt-line text-center" style={delayStyle(80)}>
                 <p className="font-display text-2xl font-extrabold tracking-tight">WetinIOwe</p>
-                <p className="text-xs uppercase tracking-widest">Personal income tax · estimate</p>
-                <p className="text-xs text-ink-2">Year of assessment {TAX_YEAR} · Nigeria Tax Act 2025</p>
+                <p className="text-xs uppercase tracking-widest">{t("Personal income tax · estimate")}</p>
+                <p className="text-xs text-ink-2">{t("Year of assessment {year} · Nigeria Tax Act 2025", { year: TAX_YEAR })}</p>
+                {accounts.length > 1 && <p className="mt-1 text-xs text-ink-2">{accounts.join(" + ")}</p>}
               </header>
               <hr className="dashed-rule my-4" />
 
               <div className="receipt-line space-y-1" style={delayStyle(160)}>
-                <Line label="Money that came in" value={naira(totals.inflow)} />
-                <Line label="Not income" value={`−${naira(totals.notIncome)}`} tone="minus" />
-                <Line label="Counts as income" value={naira(e.counted)} strong />
-                {totals.unsure > 0 && <p className="text-xs text-amber">incl. {naira(totals.unsure)} you didn&apos;t confirm, counted to be safe</p>}
-                {e.factor !== 1 && <Line label={`Projected to 12 months (×${(12 / e.months).toFixed(2)})`} value={naira(e.grossIncome)} strong />}
+                <Line label={t("Money that came in")} value={naira(totals.inflow)} />
+                <Line label={t("Not income")} value={`−${naira(totals.notIncome)}`} tone="minus" />
+                <Line label={t("Counts as income")} value={naira(e.counted)} strong />
+                {totals.unsure > 0 && (
+                  <p className="text-xs text-amber">{t("incl. {amount} you didn't confirm, counted to be safe", { amount: naira(totals.unsure) })}</p>
+                )}
+                {e.factor !== 1 && (
+                  <Line label={t("Projected to 12 months (×{x})", { x: (12 / e.months).toFixed(2) })} value={naira(e.grossIncome)} strong />
+                )}
               </div>
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line" style={delayStyle(240)}>
-                <p className="text-xs uppercase tracking-widest text-ink-2">Reliefs</p>
+                <p className="text-xs uppercase tracking-widest text-ink-2">{t("Reliefs")}</p>
                 <div className="mt-1 space-y-1">
-                  {r.reliefs.rentRelief > 0 && <Line label="Rent relief (20%)" value={`−${naira(r.reliefs.rentRelief)}`} tone="minus" />}
-                  {r.reliefs.businessExpenses > 0 && <Line label="Work costs" value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />}
-                  {r.reliefs.pension > 0 && <Line label="Pension" value={`−${naira(r.reliefs.pension)}`} tone="minus" />}
+                  {r.reliefs.rentRelief > 0 && <Line label={t("Rent relief (20%)")} value={`−${naira(r.reliefs.rentRelief)}`} tone="minus" />}
+                  {r.reliefs.businessExpenses > 0 && <Line label={t("Work costs")} value={`−${naira(r.reliefs.businessExpenses)}`} tone="minus" />}
+                  {r.reliefs.pension > 0 && <Line label={t("Pension")} value={`−${naira(r.reliefs.pension)}`} tone="minus" />}
                   {r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest > 0 && (
                     <Line
-                      label="NHF, NHIS, insurance, home loan"
+                      label={t("NHF, NHIS, insurance, home loan")}
                       value={`−${naira(r.reliefs.nhf + r.reliefs.nhis + r.reliefs.lifeInsurance + r.reliefs.mortgageInterest)}`}
                       tone="minus"
                     />
                   )}
-                  {r.reliefs.total === 0 && <p className="text-ink-2">None added</p>}
-                  <Line label="Taxable income" value={naira(r.taxableIncome)} strong />
+                  {r.reliefs.total === 0 && <p className="text-ink-2">{t("None added")}</p>}
+                  <Line label={t("Taxable income")} value={naira(r.taxableIncome)} strong />
                 </div>
               </div>
 
@@ -211,7 +264,7 @@ export default function Receipt({
                   .filter((b, i) => b.amountInBand > 0 || i === 0)
                   .map((b) => (
                     <div key={b.label} className="grid grid-cols-[1fr_auto_auto] gap-x-3">
-                      <span>{b.label}</span>
+                      <span>{t(b.label)}</span>
                       <span className="text-ink-2">@{Math.round(b.rate * 100)}%</span>
                       <span className="min-w-[6.5rem] text-right tabular-nums">{naira(b.tax)}</span>
                     </div>
@@ -220,63 +273,118 @@ export default function Receipt({
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line text-center" style={delayStyle(400)}>
-                <p className="text-xs uppercase tracking-widest">Total tax for {TAX_YEAR}</p>
+                {e.paye > 0 && (
+                  <div className="mb-3 space-y-1 text-left">
+                    <Line label={t("Tax for {year}", { year: TAX_YEAR })} value={naira(r.totalTax)} />
+                    <Line label={t("Already taken as PAYE")} value={`−${naira(e.paye)}`} tone="minus" />
+                  </div>
+                )}
+                <p className="text-xs uppercase tracking-widest">
+                  {e.paye > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+                </p>
                 <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
                   <span className="marker marker-draw" style={delayStyle(480)}>
-                    <AnimatedNumber value={r.totalTax} from={0} format={naira} duration={640} delay={240} />
+                    <AnimatedNumber value={e.toPay} from={0} format={naira} duration={640} delay={240} />
                   </span>
                 </p>
                 {owesNothing ? (
-                  <p className="mt-2 font-sans text-base font-semibold text-naira">You owe ₦0, but you still need to file.</p>
-                ) : (
-                  <p className="mt-2">
-                    Effective rate {percent(r.effectiveRate)} · set aside <b className="tabular-nums">{naira(r.monthlySetAside)}</b>/month
+                  <p className="mt-2 font-sans text-base font-semibold text-naira">
+                    {e.overpaid > 0
+                      ? t("PAYE covered it, with {amount} to spare: you may get that back when you file.", { amount: naira(e.overpaid) })
+                      : e.paye > 0
+                        ? t("PAYE covered it. You still need to file.")
+                        : t("You owe ₦0, but you still need to file.")}
                   </p>
+                ) : (
+                  <>
+                    <p className="mt-2">{t("Effective rate {rate}", { rate: percent(r.effectiveRate) })}</p>
+                    <p className="mt-1 font-sans text-sm">
+                      {plan.months > 1 ? (
+                        <>
+                          {t("Set aside")} <b className="tabular-nums">{naira(plan.perMonth)}</b>
+                          {t("/month")} · {t("{n} months to 31 Mar", { n: plan.months })}
+                        </>
+                      ) : (
+                        planText
+                      )}
+                    </p>
+                  </>
                 )}
               </div>
 
               <hr className="dashed-rule my-4" />
               <div className="receipt-line" style={delayStyle(480)}>
                 <p className="text-center font-sans text-base">
-                  Your inflow no be your income: only <b>{percent(e.countsShare, 0)}</b> of what came in counts.
+                  {t("Your inflow no be your income: only")} <b>{percent(e.countsShare, 0)}</b> {t("of what came in counts.")}
                 </p>
                 <div className="barcode mx-auto mt-5 w-3/4" aria-hidden />
-                <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">Estimate · not tax advice</p>
+                <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Estimate · not tax advice")}</p>
               </div>
             </article>
           </div>
+
+          <div className="mt-6 space-y-6">
+            <BandTimeline
+              txns={txns}
+              reliefs={r.reliefs.total}
+              projectedFrom={e.factor !== 1 ? e.months : null}
+              who={who}
+              t={t}
+            />
+            <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} paye={e.paye} today={today} t={t} />
+          </div>
         </div>
 
-        <div className="mt-6 space-y-6 lg:sticky lg:top-6 lg:mt-0">
-          <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} />
+        <div className="mt-6 space-y-6 lg:mt-0">
+          <MythCost mythTax={e.mythTax} realTax={r.totalTax} cost={e.mythCost} who={who} t={t} />
 
           <div className="space-y-3">
             <Button className="w-full" onClick={share} disabled={sharing}>
               {sharing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
-              {sharing ? "Making your card…" : "Share my card"}
+              {sharing ? t("Making your card…") : t("Share my card")}
             </Button>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" className="px-3 text-sm" onClick={copySummary} title="Copy the figures your tax form asks for">
-                {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
-                {copied ? "Copied" : "Copy figures"}
+              <Button variant="secondary" className="px-3 text-sm" onClick={whatsapp}>
+                <MessageCircle className="size-5" aria-hidden />
+                {t("WhatsApp")}
               </Button>
-              <Button variant="secondary" className="px-3 text-sm" onClick={onBack}>
-                <PencilLine className="size-5" aria-hidden />
-                Edit reliefs
+              <Button variant="secondary" className="px-3 text-sm" onClick={copySummary} title={t("Copy the figures your tax form asks for")}>
+                {copied ? <Check className="animate-pop size-5 text-naira" aria-hidden /> : <ClipboardCopy className="size-5" aria-hidden />}
+                {copied ? t("Copied") : t("Copy figures")}
+              </Button>
+              <Button variant="secondary" className="px-3 text-sm" onClick={calendar} title={t("Add 31 March 2027 to your calendar, with reminders")}>
+                <CalendarPlus className="size-5" aria-hidden />
+                {t("Remind me")}
+              </Button>
+              <Button variant="secondary" className="px-3 text-sm" onClick={taxPack} title={t("Every line with its label and reason, as a spreadsheet")}>
+                <FileDown className="size-5" aria-hidden />
+                {t("Tax pack")}
               </Button>
             </div>
             <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-ink-2">
               <input type="checkbox" checked={hideAmounts} onChange={(ev) => setHideAmounts(ev.target.checked)} className="size-5 accent-naira" />
-              Hide my amounts on the card
+              {t("Hide my amounts on the card")}
             </label>
             <p role="status" className="sr-only">
-              {copied ? "Figures copied" : ""}
+              {copied ? t("Figures copied") : ""}
             </p>
           </div>
 
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
+            <input type="checkbox" checked={remember} onChange={(ev) => onRemember(ev.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-naira" />
+            <span>
+              <span className="flex items-center gap-1.5 font-semibold">
+                <Smartphone className="size-4" aria-hidden /> {t("Keep my sorting on this phone")}
+              </span>
+              <span className="block text-ink-3">
+                {t("Saved in this browser only, never uploaded. Come back before 31 March and carry on. Start over to delete it.")}
+              </span>
+            </span>
+          </label>
+
           <section aria-labelledby="todo">
             <h2 id="todo" className="font-display text-2xl font-bold">
-              Before 31 March 2027
+              {t("Before 31 March 2027")}
             </h2>
             <ul className="mt-4 space-y-2">
               {steps.map((s, i) => (
@@ -301,18 +409,22 @@ export default function Receipt({
 
           <section className="space-y-2 text-sm text-ink-3">
             <p>
-              Paid in USD/GBP? Earnings still sitting in Payoneer, Grey, or Wise wallets count too (converted at the
-              official CBN rate on the date received) and won&apos;t show up in a Naira bank statement until you withdraw.
+              {t(
+                "Paid in USD/GBP? Earnings still sitting in Payoneer, Grey, or Wise wallets count too (converted at the official CBN rate on the date received). Add that wallet's statement as another account, and the withdrawals to your bank are matched instead of counted twice.",
+              )}
             </p>
             <p>
-              Estimate only, not tax advice. Bands and reliefs from{" "}
+              {t("Estimate only, not tax advice. Bands and reliefs from")}{" "}
               <a className="underline" href="https://taxsummaries.pwc.com/nigeria/individual/taxes-on-personal-income" target="_blank" rel="noreferrer">
                 PwC Worldwide Tax Summaries, Nigeria
               </a>{" "}
-              (reviewed 29 May 2026). The government has said a finance law will correct errors in the new acts, so check again before you file.
+              {t("(reviewed 29 May 2026). The government has said a finance law will correct errors in the new acts, so check again before you file.")}
             </p>
             <Button variant="ghost" onClick={onStartOver}>
-              <RotateCcw className="size-4" aria-hidden /> Start over
+              <RotateCcw className="size-4" aria-hidden /> {t("Start over")}
+            </Button>
+            <Button variant="ghost" onClick={onBack}>
+              <PencilLine className="size-4" aria-hidden /> {t("Edit reliefs")}
             </Button>
           </section>
         </div>
@@ -353,9 +465,9 @@ export default function Receipt({
                 <Line label="Came in" value={nairaShort(totals.inflow)} />
                 <Line label="Income" value={nairaShort(e.counted)} />
                 <hr className="dashed-rule my-6" />
-                <p className="text-lg uppercase tracking-widest">Tax owed</p>
+                <p className="text-lg uppercase tracking-widest">{e.paye > 0 ? "Left to pay" : "Tax owed"}</p>
                 <p className="font-display text-6xl font-extrabold">
-                  <span className="marker">{nairaShort(r.totalTax)}</span>
+                  <span className="marker">{nairaShort(e.toPay)}</span>
                 </p>
               </>
             )}

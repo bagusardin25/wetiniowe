@@ -1,14 +1,16 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, Download, LoaderCircle, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Check, ChevronDown, Download, LoaderCircle, Plus, Rows3, Sparkles, TriangleAlert, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { USE_MOCK } from "@/lib/api";
-import { groupBySender, groupLabel, REASON_LABEL, similarKey, totalsOf, type Totals } from "@/lib/classify";
+import { groupBySender, groupLabel, similarKey, totalsOf, type Totals } from "@/lib/classify";
 import { shortDate } from "@/lib/dates";
 import { naira, nairaShort } from "@/lib/money";
 import { personaCSV } from "@/lib/samples";
 import type { Category, ClassifiedTxn, StatementPeriod } from "@/lib/types";
+import { useT, type T } from "./i18n";
+import { explainFor, reasonLabel } from "./explain";
 import type { AiStatus, Source } from "./WetinApp";
 import { AnimatedNumber } from "./motion";
 import { Button, SampleTag, Stamp, TopBar } from "./ui";
@@ -47,18 +49,18 @@ function downloadSample(source: Extract<Source, { kind: "sample" }>) {
   URL.revokeObjectURL(url);
 }
 
-function Summary({ t, live }: { t: Totals; live?: boolean }) {
+function Summary({ t, live, tr }: { t: Totals; live?: boolean; tr: T }) {
   const pct = (n: number) => (t.inflow ? (n / t.inflow) * 100 : 0);
   return (
     <div aria-live={live ? "polite" : undefined} className="rounded-2xl border-2 border-ink bg-receipt p-4 shadow-[0_4px_0_0_var(--color-ink)]">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-ink-2">Came in</p>
+          <p className="text-sm text-ink-2">{tr("Came in")}</p>
           <p className="font-mono text-xl font-bold tabular-nums">{nairaShort(t.inflow)}</p>
         </div>
         <ArrowRight className="mb-1.5 size-5 text-ink-3" aria-hidden />
         <div className="text-right">
-          <p className="text-sm text-ink-2">Counts as income</p>
+          <p className="text-sm text-ink-2">{tr("Counts as income")}</p>
           <p className="font-mono text-2xl font-bold text-naira">
             <span className="marker">
               <AnimatedNumber value={t.income + t.unsure} format={nairaShort} duration={300} />
@@ -77,26 +79,27 @@ function Summary({ t, live }: { t: Totals; live?: boolean }) {
       </div>
       <p className="mt-2 font-mono text-xs text-ink-2">
         <span className="text-stamp">
-          <AnimatedNumber value={t.notIncome} format={nairaShort} duration={300} /> not income
+          <AnimatedNumber value={t.notIncome} format={nairaShort} duration={300} /> {tr("not income")}
         </span>
         {t.counts.unsure > 0 ? (
           <>
             {" · "}
             <span className="text-amber tabular-nums">
-              {t.counts.unsure} to confirm ({nairaShort(t.unsure)})
+              {tr("{n} to confirm ({amount})", { n: t.counts.unsure, amount: nairaShort(t.unsure) })}
             </span>
           </>
         ) : (
-          <span className="text-naira"> · all sorted</span>
+          <span className="text-naira"> · {tr("all sorted")}</span>
         )}
       </p>
     </div>
   );
 }
 
-function ChoiceButtons({ current, onPick, labels = ["It's income", "Not income"] }: { current: Category | "mixed"; onPick: (c: Category) => void; labels?: [string, string] }) {
+function ChoiceButtons({ current, onPick, labels }: { current: Category | "mixed"; onPick: (c: Category) => void; labels: [string, string] }) {
+  const { t } = useT();
   return (
-    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Is this income?">
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("Is this income?")}>
       <button
         type="button"
         aria-pressed={current === "income"}
@@ -124,24 +127,33 @@ function ChoiceButtons({ current, onPick, labels = ["It's income", "Not income"]
 export default function SortView({
   txns,
   source,
+  accounts,
+  ownTransfers,
   period,
   warnings,
   ai,
   onBack,
   onRelabel,
   onUndo,
+  onAddAccount,
   onNext,
 }: {
   txns: ClassifiedTxn[];
   source: Source | null;
+  accounts: string[];
+  ownTransfers: number;
   period: StatementPeriod | null;
   warnings: string[];
   ai: AiStatus;
   onBack: () => void;
   onRelabel: (ids: string[], c: Category) => void;
   onUndo: () => void;
+  onAddAccount: () => void;
   onNext: () => void;
 }) {
+  const { t: tr } = useT();
+  const multi = accounts.length > 1;
+  const choice: [string, string] = [tr("It's income"), tr("Not income")];
   const [view, setView] = useState<"lines" | "senders">("lines");
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
@@ -189,19 +201,24 @@ export default function SortView({
     onRelabel([x.id], c);
     const key = similarKey(x.narration);
     const similarIds = txns.filter((o) => o.id !== x.id && o.category !== c && similarKey(o.narration) === key).map((o) => o.id);
-    setToast({ text: `Marked as ${CATEGORY_WORD[c]}.`, similarIds, category: c, applied: false });
+    setToast({ text: tr("Marked as {label}.", { label: tr(CATEGORY_WORD[c]) }), similarIds, category: c, applied: false });
   }
 
   function relabelGroup(ids: string[], label: string, c: Category) {
     onRelabel(ids, c);
-    setToast({ text: `${ids.length} ${ids.length === 1 ? "line" : "lines"} from ${label} marked as ${CATEGORY_WORD[c]}.`, similarIds: [], category: c, applied: true });
+    setToast({
+      text: tr(ids.length === 1 ? "1 line from {label} marked as {category}." : "{n} lines from {label} marked as {category}.", { n: ids.length, label, category: tr(CATEGORY_WORD[c]) }),
+      similarIds: [],
+      category: c,
+      applied: true,
+    });
   }
 
   const chips: [Filter, string, number][] = [
-    ["all", "All", txns.length],
-    ["unsure", "Ask me", t.counts.unsure],
-    ["income", "Income", t.counts.income],
-    ["not_income", "Not income", t.counts.not_income],
+    ["all", tr("All"), txns.length],
+    ["unsure", tr("Ask me"), t.counts.unsure],
+    ["income", tr("Income"), t.counts.income],
+    ["not_income", tr("Not income"), t.counts.not_income],
   ];
 
   const toastBar = (
@@ -221,11 +238,11 @@ export default function SortView({
               type="button"
               onClick={() => {
                 onRelabel(toast.similarIds, toast.category);
-                setToast({ ...toast, text: `Applied to ${toast.similarIds.length} similar ${toast.similarIds.length === 1 ? "line" : "lines"}.`, applied: true });
+                setToast({ ...toast, text: tr(toast.similarIds.length === 1 ? "Applied to 1 similar line." : "Applied to {n} similar lines.", { n: toast.similarIds.length }), applied: true });
               }}
               className="min-h-10 shrink-0 cursor-pointer rounded-lg bg-marker px-3 font-semibold text-ink"
             >
-              Apply to {toast.similarIds.length} similar
+              {tr("Apply to {n} similar", { n: toast.similarIds.length })}
             </button>
           )}
           <button
@@ -236,9 +253,9 @@ export default function SortView({
             }}
             className="min-h-10 shrink-0 cursor-pointer rounded-lg px-2 font-semibold underline underline-offset-2"
           >
-            Undo
+            {tr("Undo")}
           </button>
-          <button type="button" aria-label="Dismiss" onClick={() => setToast(null)} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-white/10">
+          <button type="button" aria-label={tr("Dismiss")} onClick={() => setToast(null)} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-white/10">
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -249,23 +266,37 @@ export default function SortView({
   const footer = (
     <div className="space-y-2">
       {t.counts.unsure > 0 ? (
-        <p className="text-center text-sm text-amber">
-          {t.counts.unsure} unanswered {t.counts.unsure === 1 ? "line counts" : "lines count"} as income to be safe.
-        </p>
+        <p className="text-center text-sm text-amber">{tr(t.counts.unsure === 1 ? "1 unanswered line counts as income to be safe." : "{n} unanswered lines count as income to be safe.", { n: t.counts.unsure })}</p>
       ) : (
         <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-naira">
-          <Check className="size-4" aria-hidden /> All sorted. Next, your reliefs.
+          <Check className="size-4" aria-hidden /> {tr("All sorted. Next, your reliefs.")}
         </p>
       )}
       <Button className="w-full" onClick={onNext}>
-        Next: rent &amp; reliefs <ArrowRight className="size-5" aria-hidden />
+        {tr("Next: rent & reliefs")} <ArrowRight className="size-5" aria-hidden />
       </Button>
     </div>
   );
 
+  const addAccount = (
+    <button
+      type="button"
+      onClick={onAddAccount}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-ink/30 bg-receipt/60 p-3 text-left text-sm transition-colors hover:border-naira"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-naira-soft text-naira-2">
+        <Plus className="size-4" aria-hidden />
+      </span>
+      <span>
+        <span className="block font-semibold">{tr("Add another account")}</span>
+        <span className="block text-ink-2">{tr("Got paid into OPay, Kuda or Grey too? Add it. Transfers between your accounts get matched.")}</span>
+      </span>
+    </button>
+  );
+
   return (
     <div className="animate-rise">
-      <TopBar onBack={onBack} step={2} title="Sort what came in" />
+      <TopBar onBack={onBack} step={2} title={tr("Sort what came in")} />
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
         {source?.kind === "sample" ? (
@@ -282,10 +313,15 @@ export default function SortView({
               <Download className="size-3.5" aria-hidden /> CSV
             </button>
           </>
+        ) : multi ? (
+          <>
+            {source?.kind === "file" && source.sample && <SampleTag />}
+            <span className="min-w-0 truncate font-semibold text-ink">{accounts.join(" + ")}</span>
+          </>
         ) : (
           <>
             {source?.kind === "file" && source.sample && <SampleTag />}
-            <span className="min-w-0 truncate">{source?.kind === "file" ? source.name : "Pasted alerts"}</span>
+            <span className="min-w-0 truncate">{source?.kind === "file" ? source.name : tr("Pasted alerts")}</span>
           </>
         )}
         {period && (
@@ -299,19 +335,26 @@ export default function SortView({
         <div className="min-w-0">
           {/* Mobile: the summary sticks to the top while you scroll. */}
           <section className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-2 pb-3 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
-            <Summary t={t} live />
+            <Summary t={t} live tr={tr} />
           </section>
+
+          {ownTransfers > 0 && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-naira-soft px-3 py-2 text-sm text-naira-2 lg:mt-0">
+              <ArrowLeftRight className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {tr(ownTransfers === 1 ? "1 transfer between your own accounts matched and stamped not income, so it isn't counted twice." : "{n} transfers between your own accounts matched and stamped not income, so they aren't counted twice.", { n: ownTransfers })}
+            </p>
+          )}
 
           {ai === "loading" && (
             <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber lg:mt-0">
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              Asking AI about the unclear lines…
+              {tr("Asking AI about the unclear lines…")}
             </p>
           )}
           {ai === "error" && (
             <p className="mt-3 flex items-center gap-2 rounded-xl bg-stamp-soft px-3 py-2 text-sm text-stamp lg:mt-0">
               <TriangleAlert className="size-4" aria-hidden />
-              AI suggestions are unavailable right now. Please answer the &quot;Ask me&quot; lines yourself.
+              {tr("AI suggestions are unavailable right now. Please answer the \"Ask me\" lines yourself.")}
             </p>
           )}
           {warnings.map((w) => (
@@ -324,8 +367,8 @@ export default function SortView({
             <div role="tablist" aria-label="Group the list" className="inline-flex rounded-xl bg-paper-2 p-1">
               {(
                 [
-                  ["lines", "Each line", Rows3],
-                  ["senders", "By sender", Users],
+                  ["lines", tr("Each line"), Rows3],
+                  ["senders", tr("By sender"), Users],
                 ] as const
               ).map(([key, label, Icon]) => (
                 <button
@@ -343,7 +386,7 @@ export default function SortView({
                 </button>
               ))}
             </div>
-            {view === "senders" && <p className="text-sm text-ink-3">{groups.length} senders · change a whole group at once</p>}
+            {view === "senders" && <p className="text-sm text-ink-3">{tr("{n} senders · change a whole group at once", { n: groups.length })}</p>}
           </div>
 
           {view === "lines" ? (
@@ -365,12 +408,12 @@ export default function SortView({
                 ))}
               </div>
 
-              <p className="mt-2.5 text-xs text-ink-3">Tap any line to see why or change its stamp.</p>
+              <p className="mt-2.5 text-xs text-ink-3">{tr("Tap any line to see why or change its stamp.")}</p>
 
               <ul className="mt-2 space-y-2">
                 {rows.length === 0 && (
                   <li className="rounded-2xl bg-receipt p-6 text-center text-ink-2">
-                    {filter === "unsure" ? "All sorted. Nothing left to confirm." : "Nothing here."}
+                    {filter === "unsure" ? tr("All sorted. Nothing left to confirm.") : tr("Nothing here.")}
                   </li>
                 )}
                 {rows.map((x) => {
@@ -386,7 +429,9 @@ export default function SortView({
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block font-mono text-[0.7rem] uppercase tracking-wide text-ink-3">
-                            {shortDate(x.date)} · {x.source === "user" && x.reason === "unknown" ? "Your call" : REASON_LABEL[x.reason]}
+                            {shortDate(x.date)}
+                            {multi && x.account ? ` · ${x.account}` : ""} ·{" "}
+                            {x.source === "user" && x.reason === "unknown" ? tr("Your call") : reasonLabel(x.reason, tr)}
                           </span>
                           <span className="mt-0.5 line-clamp-2 block font-mono text-sm break-words">{x.narration}</span>
                         </span>
@@ -409,19 +454,20 @@ export default function SortView({
                             {checking && (
                               <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-amber">
                                 <LoaderCircle className="size-3 animate-spin" aria-hidden />
-                                AI checking
+                                {tr("AI checking")}
                               </span>
                             )}
                             {x.source === "ai" && (
                               <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-ink-2">
                                 <Sparkles className="size-3" aria-hidden />
-                                AI suggestion{USE_MOCK ? " · demo" : ""}
+                                {tr("AI suggestion")}
+                                {USE_MOCK ? " · demo" : ""}
                               </span>
                             )}
                             {/* Same text before and after you answer, so the card never changes height under your thumb. */}
-                            {x.explanation}
+                            {explainFor(x, tr)}
                           </p>
-                          <ChoiceButtons current={x.category} onPick={(c) => relabelOne(x, c)} />
+                          <ChoiceButtons current={x.category} labels={choice} onPick={(c) => relabelOne(x, c)} />
                         </div>
                       )}
                     </li>
@@ -439,11 +485,11 @@ export default function SortView({
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 font-mono text-sm font-semibold break-words">{g.label}</p>
                         <p className="mt-0.5 font-mono text-xs text-ink-3">
-                          {g.lines.length} {g.lines.length === 1 ? "line" : "lines"} · {naira(g.total)}
+                          {tr(g.lines.length === 1 ? "1 line" : "{n} lines", { n: g.lines.length })} · {naira(g.total)}
                         </p>
                       </div>
                       {g.category === "mixed" ? (
-                        <span className="stamp text-ink-3">Mixed</span>
+                        <span className="stamp text-ink-3">{tr("Mixed")}</span>
                       ) : (
                         <Stamp category={g.category} animate={g.lines.some((l) => l.source !== "rule")} />
                       )}
@@ -451,7 +497,7 @@ export default function SortView({
                     <div className="px-3 pb-3">
                       <ChoiceButtons
                         current={g.category}
-                        labels={g.lines.length > 1 ? ["All income", "All not income"] : ["It's income", "Not income"]}
+                        labels={g.lines.length > 1 ? [tr("All income"), tr("All not income")] : choice}
                         onPick={(c) => relabelGroup(g.lines.filter((l) => l.category !== c).map((l) => l.id), groupLabel(g.lines[0].narration), c)}
                       />
                       {g.lines.length > 1 && (
@@ -462,7 +508,7 @@ export default function SortView({
                           className="mt-2 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-ink-2 hover:text-ink"
                         >
                           <ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden />
-                          {expanded ? "Hide lines" : "Show lines"}
+                          {expanded ? tr("Hide lines") : tr("Show lines")}
                         </button>
                       )}
                       {expanded && (
@@ -483,18 +529,22 @@ export default function SortView({
             </ul>
           )}
 
-          <div className="sticky bottom-0 z-10 -mx-4 mt-6 bg-linear-to-t from-paper from-75% to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="mt-6 lg:hidden">{addAccount}</div>
+
+          <div className="sticky bottom-0 z-10 -mx-4 mt-2 bg-linear-to-t from-paper from-75% to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
             {footer}
           </div>
         </div>
 
         {/* Desktop: summary and next step stay beside the list. */}
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:space-y-4">
-          <Summary t={t} live />
+          <Summary t={t} live tr={tr} />
           <p className="text-sm text-ink-2">
-            Only money you <b>earned</b> is income. Family support, money moved between your own accounts, refunds, loans and ajo
-            payouts are not.
+            {tr(
+              "Only money you earned is income. Family support, money moved between your own accounts, refunds, loans and ajo payouts are not.",
+            )}
           </p>
+          {addAccount}
           {footer}
         </aside>
       </div>

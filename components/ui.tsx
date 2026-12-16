@@ -3,6 +3,7 @@
 import { ArrowLeft, Check, CircleHelp, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { Category } from "@/lib/types";
+import { LangToggle } from "./i18n";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -52,6 +53,7 @@ export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 |
           )}
           <h1 className="truncate font-display text-xl font-bold leading-tight">{title}</h1>
         </div>
+        <LangToggle compact />
       </div>
       {step && (
         <ol aria-label="Progress" className="mt-3 grid grid-cols-4 gap-1.5">

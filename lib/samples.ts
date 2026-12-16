@@ -12,6 +12,8 @@ export interface Persona {
   blurb: string;
   details: Partial<Details>;
   txns: Txn[];
+  /** Money out: rent, pension and work costs the reliefs screen picks up, plus everyday spending it ignores. */
+  outflows: Txn[];
 }
 
 // Small seeded PRNG (mulberry32) so amounts vary but never change between loads.
@@ -31,6 +33,11 @@ const iso = (m: number, d: number) => `2026-${pad(m)}-${pad(Math.min(d, 28))}`;
 const round = (n: number, to = 500) => Math.round(n / to) * to;
 
 type Line = [month: number, day: number, narration: string, amount: number];
+
+/** One payment on the same day of every month so far. */
+function everyMonth(day: number, narration: string, amount: number): Line[] {
+  return Array.from({ length: MONTHS_SO_FAR }, (_, i) => [i + 1, i + 1 === 12 ? Math.min(day, LAST_DAY_DEC) : day, narration, amount] as Line);
+}
 
 function build(prefix: string, lines: Line[]): Txn[] {
   return lines
@@ -67,8 +74,17 @@ function tolu(): Persona {
     city: "Ilorin",
     state: "KW",
     blurb: "Upwork payouts, a local client, upkeep from Mummy, PiggyVest withdrawals",
-    details: { state: "KW", annualRent: 650_000, businessExpensesAnnual: 360_000 },
+    // Rent ₦650k and work costs ₦360k come from the money out below.
+    details: { state: "KW" },
     txns: build("t", lines),
+    outflows: build("td", [
+      [2, 2, "TRANSFER TO ADEWALE PROPERTIES - RENT 2026", 650_000],
+      ...everyMonth(8, "SPECTRANET 4G LTE INTERNET SUBSCRIPTION", 15_000),
+      ...everyMonth(10, "WEB PURCHASE - FIGMA.COM USD SUBSCRIPTION", 15_000),
+      ...everyMonth(18, "POS PURCHASE @ SHOPRITE ILORIN", 18_250),
+      ...everyMonth(6, "AIRTIME/MTN/VTU", 2_000),
+      [7, 30, "TRANSFER TO TOLU ADEYEMI KUDA", 400_000],
+    ]),
   };
 }
 
@@ -94,8 +110,15 @@ function chidi(): Persona {
     city: "Lagos",
     state: "LA",
     blurb: "Dollar salary via Grey, money moved from OPay, a loan, one consulting gig",
-    details: { state: "LA", annualRent: 3_500_000, pensionAnnual: 0 },
+    // Rent ₦3.5m comes from the money out below.
+    details: { state: "LA", pensionAnnual: 0 },
     txns: build("c", lines),
+    outflows: build("cd", [
+      [1, 15, "TRANSFER TO LEKKI GARDENS ESTATE - RENT", 3_500_000],
+      ...everyMonth(1, "CARD PAYMENT - NETFLIX.COM", 7_000),
+      ...everyMonth(11, "ELECTRICITY - IKEDC PREPAID", 30_000),
+      [6, 10, "TRANSFER TO MAMA CHIDI UPKEEP", 100_000],
+    ]),
   };
 }
 
@@ -121,8 +144,18 @@ function amaka(): Persona {
     city: "Abuja",
     state: "FC",
     blurb: "Brand deals, Selar sales, lots of family gifts, one \"gift\" from a brand",
-    details: { state: "FC", annualRent: 2_400_000, businessExpensesAnnual: 600_000 },
+    // Rent ₦2.4m (paid twice) and work costs ₦600k come from the money out below.
+    details: { state: "FC" },
     txns: build("m", lines),
+    outflows: build("md", [
+      [6, 1, "TRANSFER TO JABI LAKE APARTMENTS RENT", 1_200_000],
+      [12, 1, "TRANSFER TO JABI LAKE APARTMENTS RENT", 1_200_000],
+      ...everyMonth(3, "CANVA PRO SUBSCRIPTION", 6_500),
+      ...everyMonth(11, "MTN DATA BUNDLE", 25_000),
+      ...everyMonth(14, "CAPCUT PRO MONTHLY", 12_500),
+      [1, 20, "POS/WEB PURCHASE JUMIA NG RING LIGHT", 72_000],
+      ...everyMonth(21, "POS PURCHASE - SPAR WUSE II", 27_650),
+    ]),
   };
 }
 
@@ -136,11 +169,15 @@ export function getPersona(id: string): Persona | undefined {
 export function personaCSV(p: Persona): string {
   const header = "Trans. Date,Value Date,Narration,Debit,Credit,Balance";
   let bal = 150_000;
-  const rows = p.txns.map((t) => {
-    bal += t.amount;
+  const lines = [...p.txns.map((t) => ({ t, out: false })), ...p.outflows.map((t) => ({ t, out: true }))].sort(
+    (a, b) => a.t.date.localeCompare(b.t.date) || Number(a.out) - Number(b.out),
+  );
+  const rows = lines.map(({ t, out }) => {
+    bal += out ? -t.amount : t.amount;
     const d = t.date.split("-");
     const date = `${d[2]}/${d[1]}/${d[0]}`;
-    return `${date},${date},"${t.narration}",,"${t.amount.toLocaleString("en-NG")}.00","${bal.toLocaleString("en-NG")}.00"`;
+    const amt = `"${t.amount.toLocaleString("en-NG")}.00"`;
+    return `${date},${date},"${t.narration}",${out ? amt : ""},${out ? "" : amt},"${bal.toLocaleString("en-NG")}.00"`;
   });
   return [`SAMPLE STATEMENT - ${p.name.toUpperCase()} (fictional)`, "", header, ...rows].join("\n");
 }

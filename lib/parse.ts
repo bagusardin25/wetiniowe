@@ -137,7 +137,8 @@ function combineNarration(narration: string, counterparty: string): string {
   return `${c} — ${n}`;
 }
 
-function periodOf(txns: Txn[]): StatementPeriod | null {
+/** The dates a list of lines covers, in calendar months (at least 1, at most 12). */
+export function periodOf(txns: Txn[]): StatementPeriod | null {
   const dates = txns.map((t) => t.date).filter(Boolean).sort();
   if (!dates.length) return null;
   const from = dates[0];
@@ -164,6 +165,12 @@ function focusTaxYear(txns: Txn[], warnings: string[]): Txn[] {
   return txns;
 }
 
+/** Outflows follow the inflows: keep the tax year when the statement spans others. */
+function outflowsInYear(outflows: Txn[]): Txn[] {
+  const y = String(TAX_YEAR);
+  return outflows.some((t) => t.date.startsWith(y)) ? outflows.filter((t) => !t.date || t.date.startsWith(y)) : outflows;
+}
+
 /** Shared table extractor used by CSV, .xlsx, and HTML-table .xls statements. */
 export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolean }): ParseResult {
   const fromExcel = opts?.fromExcel ?? false;
@@ -180,6 +187,7 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
   if (!cols) {
     return {
       txns: [],
+      outflows: [],
       period: null,
       skippedDebits: 0,
       warnings: ["We couldn't find a date, description and credit (or amount) column in this file."],
@@ -188,31 +196,43 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
   const c = cols;
   let skippedDebits = 0;
   let txns: Txn[] = [];
+  const outflows: Txn[] = [];
   rows.slice(headerAt + 1).forEach((r, i) => {
     const date = parseCellDate(r[c.date] ?? "", fromExcel) ?? "";
     const narration = combineNarration(r[c.narration] ?? "", c.counterparty >= 0 ? (r[c.counterparty] ?? "") : "");
     let amount: number | null = null;
+    let out: number | null = null;
     if (c.credit >= 0) {
       amount = parseAmount(r[c.credit]);
       if (amount != null && amount < 0) amount = null;
+      if (c.debit >= 0) {
+        const d = parseAmount(r[c.debit]);
+        if (d) out = Math.abs(d);
+      }
     } else if (c.amount >= 0) {
       const v = parseAmount(r[c.amount]);
       const t = c.type >= 0 ? (r[c.type] ?? "").toLowerCase() : "";
       if (v != null) {
-        if (t) amount = /cr|credit|in/.test(t) && !/dr|debit|out/.test(t) ? Math.abs(v) : null;
-        else amount = v > 0 ? v : null;
+        if (t) {
+          amount = /cr|credit|in/.test(t) && !/dr|debit|out/.test(t) ? Math.abs(v) : null;
+          if (amount == null && /dr|debit|out/.test(t)) out = Math.abs(v);
+        } else {
+          amount = v > 0 ? v : null;
+          if (v < 0) out = -v;
+        }
       }
     }
     if (amount == null || amount === 0) {
       if (!date && narration === "(no description)") return; // footer or blank row
       skippedDebits++;
+      if (out && date) outflows.push({ id: `d${i + 1}`, date, narration, amount: out });
       return;
     }
     txns.push({ id: `c${i + 1}`, date, narration, amount });
   });
   if (!txns.length) warnings.push("We found the columns but no money coming in.");
   txns = focusTaxYear(txns, warnings);
-  return { txns, period: periodOf(txns), skippedDebits, warnings };
+  return { txns, outflows: outflowsInYear(outflows), period: periodOf(txns), skippedDebits, warnings };
 }
 
 export function parseStatementCSV(text: string): ParseResult {
@@ -234,6 +254,7 @@ export function parseAlerts(text: string): ParseResult {
   const warnings: string[] = [];
   let skippedDebits = 0;
   let txns: Txn[] = [];
+  const outflows: Txn[] = [];
   blocks.forEach((block, i) => {
     const b = block.replace(/\s+/g, " ").trim();
     if (!b) return;
@@ -246,18 +267,21 @@ export function parseAlerts(text: string): ParseResult {
       b.match(/(?:NGN|₦|\bN(?=\s*\d))\s?([\d,]+(?:\.\d{1,2})?)/i) ??
       b.match(/\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?)\b/);
     const amount = amtMatch ? parseAmount(amtMatch[1]) : null;
-    if (!isCredit || amount == null || amount <= 0) {
-      if (amount != null) skippedDebits++;
-      return;
-    }
     const descMatch =
       b.match(/(?:desc|narration|details|remark|description)\s*:?\s*(.+?)(?=\s+(?:date|bal|balance|avail|time|amt|acct)\b\s*:|$)/i) ??
-      b.match(/\bfrom\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i);
+      b.match(isCredit ? /\bfrom\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i : /\bto\s+(.+?)(?=\s+(?:on|at|date|bal|balance|ref)\b|[.]|$)/i);
     const narration = (descMatch ? descMatch[1] : b).replace(/\s+/g, " ").trim().slice(0, 120);
     const date = parseDate(b) ?? "";
+    if (!isCredit || amount == null || amount <= 0) {
+      if (amount != null) {
+        skippedDebits++;
+        if (dr >= 0 && amount > 0 && date) outflows.push({ id: `o${i + 1}`, date, narration, amount });
+      }
+      return;
+    }
     txns.push({ id: `a${i + 1}`, date, narration, amount });
   });
   if (!txns.length) warnings.push("We couldn't find any credit alerts in that text.");
   txns = focusTaxYear(txns, warnings);
-  return { txns, period: periodOf(txns), skippedDebits, warnings };
+  return { txns, outflows: outflowsInYear(outflows), period: periodOf(txns), skippedDebits, warnings };
 }

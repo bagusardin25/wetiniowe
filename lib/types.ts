@@ -17,12 +17,14 @@ export type Reason =
 
 export type LabelSource = "rule" | "ai" | "user";
 
-/** One money-in line from a statement. Amounts are in naira. */
+/** One money-in (or, in `ParseResult.outflows`, money-out) line from a statement. Amounts are in naira. */
 export interface Txn {
   id: string;
   date: string; // ISO yyyy-mm-dd
   narration: string;
   amount: number; // positive naira
+  /** Which statement the line came from, when more than one account is loaded. */
+  account?: string;
 }
 
 export interface ClassifiedTxn extends Txn {
@@ -57,6 +59,8 @@ export interface StatementPeriod {
 
 export interface ParseResult {
   txns: Txn[];
+  /** Money that went out (positive amounts). Used to find reliefs and transfers between your own accounts. */
+  outflows: Txn[];
   period: StatementPeriod | null;
   skippedDebits: number;
   warnings: string[];
@@ -75,6 +79,10 @@ export interface Details {
   mortgageInterestAnnual: number;
   businessExpensesAnnual: number;
   projectToFullYear: boolean;
+  /** Did the employer already take tax (PAYE) from the salary? null = not asked or not answered. */
+  payeAnswer?: "yes" | "no" | null;
+  /** PAYE taken in the year, from payslips (or our estimate). Credited against the tax. */
+  payeAnnual?: number;
 }
 
 export interface TaxInput {

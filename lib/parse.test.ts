@@ -106,3 +106,27 @@ describe("parseAlerts", () => {
     expect(r.skippedDebits).toBe(1);
   });
 });
+
+describe("money out", () => {
+  it("keeps debits as outflows with their dates and payees", () => {
+    const csv = [
+      "Trans. Date,Value Date,Narration,Debit,Credit,Balance",
+      '02/01/2026,02/01/2026,"PAYONEER PAYOUT","","750,000.00","900,000.00"',
+      '03/01/2026,03/01/2026,"TRANSFER TO ADEWALE PROPERTIES - RENT 2026","650,000.00","","250,000.00"',
+      '04/01/2025,04/01/2025,"OLD RENT","100,000.00","","150,000.00"',
+    ].join("\n");
+    const r = parseStatementCSV(csv);
+    expect(r.outflows).toEqual([{ id: "d2", date: "2026-01-03", narration: "TRANSFER TO ADEWALE PROPERTIES - RENT 2026", amount: 650_000 }]);
+  });
+
+  it("reads negative amounts in one signed column as outflows", () => {
+    const csv = ["Date,Description,Amount", "2026-03-01,CLIENT LTD,+50000", "2026-03-02,CANVA PRO,-6500"].join("\n");
+    expect(parseStatementCSV(csv).outflows).toMatchObject([{ date: "2026-03-02", narration: "CANVA PRO", amount: 6_500 }]);
+  });
+
+  it("reads debit alerts as outflows", () => {
+    const r = parseAlerts("Acct: 01******89 Amt: NGN7,500.00 DR Desc: MTN DATA Date: 06-Nov-2026\n\nAcct: 01******89 Amt: NGN450,000.00 CR Desc: PAYONEER PAYOUT Date: 03-Nov-2026");
+    expect(r.txns).toHaveLength(1);
+    expect(r.outflows).toMatchObject([{ date: "2026-11-06", narration: "MTN DATA", amount: 7_500 }]);
+  });
+});
