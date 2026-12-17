@@ -39,11 +39,12 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/mobile-reliefs.png" alt="Phone: reliefs found in money out — rent and work subscriptions, ₦490,000 off taxable income" width="250"><br><sub><b>Reliefs found</b> in money out: ₦490k off taxable income</sub></td>
-    <td align="center"><img src="docs/screenshots/mobile-receipt.png" alt="Phone: thermal-style tax receipt showing ₦1,713,840 tax for 2026 and a SORTED stamp" width="250"><br><sub><b>Tax receipt</b>: costs, reliefs, bands, what to set aside</sub></td>
-    <td align="center"><img src="docs/screenshots/mobile-timeline.png" alt="Phone: chart of income through the year showing the tax-free ₦800k ran out on 4 Feb, and a what-if slider" width="250"><br><sub><b>Your year</b>: when the tax-free ₦800k ran out, plus what-if</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-receipt.png" alt="Phone: the answer first (₦1,713,840 tax for 2026, file by 31 March 2027), then the thermal-style receipt with a SORTED stamp" width="250"><br><sub><b>Tax receipt</b>: the answer first, then costs, reliefs, bands</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-working.png" alt="Phone: The working — a waterfall from ₦15.4m in to ₦10.7m taxable, the 2026 bands drawn as blocks, each band as amount × rate = tax, and every deduction with the statement lines it came from" width="250"><br><sub><b>The working</b>: money in → taxable income, each band × rate, each deduction and its source</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="3"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-timeline.png" alt="Phone: chart of income through the year showing the tax-free ₦800k ran out on 4 Feb, and a what-if slider" width="250"><br><sub><b>Your year</b>: when the tax-free ₦800k ran out, plus what-if</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
   </tr>
 </table>
 
@@ -52,7 +53,7 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/desktop-sort.png" alt="Desktop: GTBank and Kuda statements sorted together, 2 transfers between own accounts matched" width="100%"><br><sub><b>Two accounts</b>: GTBank + Kuda, transfers between them matched and not counted twice</sub></td>
-    <td width="50%"><img src="docs/screenshots/desktop-receipt.png" alt="Desktop: tax receipt beside the myth card, share, WhatsApp, calendar reminder and tax pack buttons" width="100%"><br><sub><b>Receipt</b>: pension and rent found, the myth's cost, and files to take away</sub></td>
+    <td width="50%"><img src="docs/screenshots/desktop-receipt.png" alt="Desktop: the answer card above the receipt, with the filing sheet, share and reminder buttons and the 31 March checklist with the Kwara revenue service portal beside it" width="100%"><br><sub><b>Receipt</b>: the answer, the filing sheet, and the 31 March checklist with the state portal</sub></td>
   </tr>
 </table>
 
