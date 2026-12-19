@@ -11,6 +11,7 @@ import { clearSession, savedSessionSnapshot, subscribeSession, type SavedSession
 import type { Details, ParseResult } from "@/lib/types";
 import { LangToggle, useT } from "./i18n";
 import Myths from "./Myths";
+import NarrationTry from "./NarrationTry";
 import { Reveal, stagger } from "./Reveal";
 import StampDemo from "./StampDemo";
 import type { Source } from "./WetinApp";
@@ -22,7 +23,7 @@ function useDaysLeft(): number | null {
   return useSyncExternalStore(noop, () => daysUntilDeadline(), () => null);
 }
 
-function personaParse(p: Persona): ParseResult {
+export function personaParse(p: Persona): ParseResult {
   const dates = p.txns.map((t) => t.date).sort();
   return {
     txns: p.txns,
@@ -255,6 +256,8 @@ export default function Home({
       </section>
       </div>
 
+      <NarrationTry />
+
       <section aria-labelledby="how" className="mt-12">
         <Reveal>
           <h2 id="how" className="scroll-mt-6 font-display text-2xl font-bold">
@@ -302,6 +305,11 @@ export default function Home({
             </li>
             <li className="flex items-center gap-2">
               <Sparkles className="size-4" aria-hidden /> {t("AI sees only unclear lines: narration and amount, names and numbers removed. You can switch it off.")}
+            </li>
+            <li>
+              <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/judges">
+                <BadgeCheck className="size-4" aria-hidden /> {t("For judges: the 2-minute tour")}
+              </Link>
             </li>
             <li>
               <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/privacy">

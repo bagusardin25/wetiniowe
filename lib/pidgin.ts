@@ -706,4 +706,13 @@ export const PIDGIN: Record<string, string> = {
   "We skipped {n} rows that appear twice in the file.": "We skip {n} rows wey appear two times for the file.",
   "We read the first {read} of {pages} pages. Add the rest as a second statement (a shorter period) so nothing is missed.":
     "We read the first {read} of {pages} pages. Add the rest as second statement (shorter period) so nothing go miss.",
+  "Try to fool the sorter": "Try deceive the sorter",
+  "Type any narration from a bank alert. The same rules the app uses stamp it as you type.": "Type any narration from bank alert. The same rules wey the app dey use go stamp am as you dey type.",
+  "Bank narration": "Bank narration",
+  "Examples": "Examples",
+  "What the AI would see:": "Wetin AI go see:",
+  "AI is unavailable right now. Try again": "AI no dey available now. Try again",
+  "Ask the AI about this line": "Ask AI about this line",
+  "Pick an example above, or type your own.": "Pick one example for up, or type your own.",
+  "For judges: the 2-minute tour": "For judges: the 2-minute tour",
 };

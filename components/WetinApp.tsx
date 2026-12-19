@@ -16,7 +16,7 @@ import type { Category, ClassifiedTxn, Details, ParseResult, StatementPeriod } f
 import AddStatement from "./AddStatement";
 import Analyzing, { type AnalysisSummary } from "./Analyzing";
 import DetailsForm from "./DetailsForm";
-import Home from "./Home";
+import Home, { personaParse } from "./Home";
 import { currentLang, useHtmlLang } from "./i18n";
 import Receipt from "./Receipt";
 import SortView from "./SortView";
@@ -129,7 +129,8 @@ export default function WetinApp() {
 
   // Browser back button moves between steps instead of leaving the app.
   useEffect(() => {
-    history.replaceState({ step: "home" }, "");
+    // A link like /?demo=tolu (from the judges' tour) opens straight into that sample; the address is then cleaned.
+    history.replaceState({ step: "home" }, "", location.pathname + location.hash);
     const onPop = (e: PopStateEvent) => setStep((e.state?.step as Step) ?? "home");
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -307,6 +308,18 @@ export default function WetinApp() {
     },
     [loadStatements],
   );
+
+  // /?demo=tolu, /?demo=chidi, /?demo=amaka: open that fictional sample at once (read before the address is cleaned).
+  const demoId = useRef<string | null>(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("demo"));
+  useEffect(() => {
+    const persona = demoId.current ? getPersona(demoId.current) : null;
+    if (!persona) return;
+    const id = setTimeout(() => {
+      demoId.current = null;
+      loadStatement(personaParse(persona), { kind: "sample", persona }, persona.details);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [loadStatement]);
 
   const restore = useCallback(
     (s: SavedSession) => {
