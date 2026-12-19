@@ -40,14 +40,22 @@ export function maskNames(narration: string): string {
 
   // "TRF FROM IBRAHIM MUSA - UPKEEP", "TRF FROM BOLA / GRAPHICS", "TRF FROM GIFT OKORO":
   // run BEFORE the "/" split so a purpose after "/" ("/ GRAPHICS") is never mistaken for a sender.
-  out = out.replace(/\b(FROM|TO|BY|FRM)(\s+)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, (m, kw: string, sp: string, run: string) => {
+  // "FROM: KEMI ADEYEMI" names the sender the same way as "FROM KEMI ADEYEMI".
+  const maskAfter = (m: string, kw: string, sp: string, run: string) => {
     const words = run.trim().split(/\s+/);
-    let n = 0;
-    while (n < words.length && isWord(words[n]) && (!known(words[n]) || (n === 0 && NAME_WORDS.has(bare(words[n])) && words[1] && !known(words[1])))) n++;
-    if (!n || isBusiness(words[n] ?? "")) return m;
+    // "FROM UNCLE MIKE": keep the relationship, mask the name after it.
+    let lead = 0;
+    while (lead < words.length - 1 && FAMILY.has(bare(words[lead]))) lead++;
+    let n = lead;
+    while (n < words.length && isWord(words[n]) && (!known(words[n]) || (n === lead && NAME_WORDS.has(bare(words[n])) && words[n + 1] && !known(words[n + 1])))) n++;
+    if (n === lead || isBusiness(words[n] ?? "")) return m;
+    const before = words.slice(0, lead).join(" ");
     const rest = words.slice(n).join(" ");
-    return `${kw}${sp}[NAME]${rest ? ` ${rest}` : ""}${/\s$/.test(run) ? " " : ""}`;
-  });
+    return `${kw}${sp}${before ? `${before} ` : ""}[NAME]${rest ? ` ${rest}` : ""}${/\s$/.test(run) ? " " : ""}`;
+  };
+  out = out.replace(/\b(FROM|TO|BY|FRM)(\s*:\s*|\s+)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
+  // "Transfer Ngozi Chukwu": a name straight after the transfer word (not "TRF FROM …", handled above).
+  out = out.replace(/\b(TRANSFER|TRF|TRSF)(\s*:\s*|\s+)(?!(?:FROM|TO|BY|FRM|FOR|OF)\b)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
 
   // "NIP/GTB/KEMI ADEYEMI/API INTEGRATION": codes and banks first, then the sender.
   // Skip if a sender was already masked above (via " — " or "FROM ..."), so "/ GRAPHICS" stays intact.
@@ -62,6 +70,19 @@ export function maskNames(narration: string): string {
     out = segs.join("/");
   }
 
+  // A name after a dash or comma: "Payment for logo - Chinedu Okafor", "OKAFOR, CHINEDU EMEKA".
+  // One narration names one sender: once a name is masked, the other parts say what the money was for.
+  if (!out.includes("[NAME]")) out = out
+    .split(/(\s[-–—]\s|,\s*|:\s+)/)
+    .map((seg, i) => {
+      if (i % 2 === 1) return seg;
+      const w = seg.trim().split(/\s+/).filter(Boolean);
+      return w.length >= 1 && w.length <= 4 && w.every((x) => isWord(x) && !known(x) && !FAMILY.has(bare(x))) && !w.some(isBusiness)
+        ? seg.replace(seg.trim(), "[NAME]")
+        : seg;
+    })
+    .join("");
+
   // A narration that is only a name: "OYINDA BAKES".
   const words = out.trim().split(/\s+/);
   if (words.length <= 4 && words.every((w) => isWord(w) && !known(w)) && !words.some(isBusiness)) out = "[NAME]";
@@ -74,15 +95,28 @@ export function maskNames(narration: string): string {
  * people's names from a narration before it leaves the browser.
  */
 export function redactNarration(narration: string): string {
+  // Cut long text before the patterns run: a narration is never longer than this, and it keeps the work small.
   const scrubbed = narration
+    .slice(0, 500)
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]")
+    // Spelled-out emails: "ada [at] gmail dot com", "ada (at) yahoo (dot) com", "ada at gmail dot com".
+    .replace(/[\w.+-]+\s*(?:\[at\]|\(at\)|\sat\s)\s*[\w-]+\s*(?:\.|\[dot\]|\(dot\)|\sdot\s)\s*[a-z]{2,}(?:\s*(?:\.|\[dot\]|\(dot\)|\sdot\s)\s*[a-z]{2,})?/gi, "[email]")
+    // Street addresses: "12 Adeola Odeku Street", "5, Bode Thomas St".
+    .replace(/\b\d{1,5}[a-z]?,?\s+(?:[A-Za-z][A-Za-z'.-]*\s+){1,4}(?:STREET|ST|ROAD|RD|AVENUE|AVE|CLOSE|CRESCENT|CRES|WAY|LANE|DRIVE|DR|ESTATE|STR)\b\.?/gi, "[address]")
+    // Full card numbers in groups: "5399 8312 3456 7890", "5399-8312-3456-7890".
+    .replace(/\b\d{4}(?:[\s-]\d{4}){2}[\s-]\d{1,7}\b/g, "[card]")
     // Cards: "5399 **** **** 1234", "539983******1234". Then masked accounts: "01******89".
     .replace(/\b\d{4,6}[\s-]?(?:\*{2,}[\s-]?){1,3}\d{4}\b/g, "[card]")
     .replace(/(?:\b\d{2,4})?(?:\*{2,}[\s-]?){1,3}\d{2,4}\b/g, "[acct]")
     // Phones with or without 0 or +234, split by spaces, dots or dashes.
     .replace(/(?:\+?234[\s.-]?|\b0|\b)[789][01]\d[\s.-]?\d{3}[\s.-]?\d{4}\b/g, "[phone]")
-    // Account numbers written in groups: "0123-456-789", "0123 456 789".
+    // Phones in other groupings: "0803 1234 567", "0803-1234-567".
+    .replace(/(?:\+?234[\s.-]?|\b0)[789][01]\d[\s.-]?\d{4}[\s.-]?\d{3}\b/g, "[phone]")
+    // Account numbers written in groups: "0123-456-789", "0123 456 789", "01234 56789".
     .replace(/\b\d{3,4}[\s-]\d{3}[\s-]\d{3,4}\b/g, "[acct]")
+    .replace(/\b\d{5}[\s-]\d{5}\b/g, "[acct]")
+    // Any other run of 10+ digits broken by spaces or dashes.
+    .replace(/\b\d(?:[\s-]?\d){9,}\b/g, "[acct]")
     .replace(/\b\d{10}\b/g, "[acct]")
     .replace(/\b(?=[A-Z0-9]*\d)[A-Z0-9]{14,}\b/gi, "[ref]")
     .replace(/\b\d{11,}\b/g, "[ref]");

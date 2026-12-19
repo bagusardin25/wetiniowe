@@ -6,6 +6,7 @@ import {
   createRateLimiter,
   dedupeClassifyItems,
   isAllowedOrigin,
+  maxTokensFor,
   ModelOutput,
   parseClassifyRequest,
   sanitizeResults,
@@ -14,6 +15,27 @@ import {
 
 // 20 requests per minute per IP on each server instance.
 const allow = createRateLimiter(20, 60_000);
+
+const MAX_BODY = 32_000;
+
+/** Read the body, stopping as soon as it passes `limit` bytes. */
+async function readLimited(request: Request, limit: number): Promise<string> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw new Error("too large");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
 
 const json = (body: unknown, status = 200, extraHeaders?: Record<string, string>) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...extraHeaders } });
@@ -31,13 +53,19 @@ export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   if (!allow(ip)) return json({ error: "rate_limited", message: "Too many requests. Try again in a minute." }, 429, { "Retry-After": "60" });
 
-  if (Number(request.headers.get("content-length") ?? 0) > 32_000) {
+  // Count the bytes actually sent, not the Content-Length a client claims.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) {
     return json({ error: "too_large", message: "Request is too large." }, 413);
   }
-
+  let text: string;
+  try {
+    text = await readLimited(request, MAX_BODY);
+  } catch {
+    return json({ error: "too_large", message: "Request is too large." }, 413);
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(text);
   } catch {
     return json({ error: "bad_request", message: "Body must be JSON." }, 400);
   }
@@ -51,7 +79,7 @@ export async function POST(request: Request) {
   try {
     const response = await client.messages.parse({
       model: AI_MODEL,
-      max_tokens: 4096,
+      max_tokens: maxTokensFor(unique.length),
       system: SYSTEM_PROMPT,
       output_config: { effort: "medium", format: zodOutputFormat(ModelOutput) },
       messages: [{ role: "user", content: buildUserMessage(unique, parsed.lang) }],
