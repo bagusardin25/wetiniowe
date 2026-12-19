@@ -169,9 +169,13 @@ export function cleanExplanation(text: string): string {
     .slice(0, 200);
 }
 
-/** Room for the answer: about 90 tokens per line, never more than 4,096. */
+/**
+ * Room for the answer. The model reasons before it writes (about 110–120 output tokens a
+ * line in the 19 Dec evals), so leave plenty: a cut-off answer loses every line in the batch.
+ * Never more than 4,096, the cap the endpoint always had.
+ */
 export function maxTokensFor(lines: number): number {
-  return Math.min(4096, 400 + lines * 90);
+  return Math.min(4096, 1500 + lines * 150);
 }
 
 /**

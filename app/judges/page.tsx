@@ -56,7 +56,7 @@ const CRITERIA: { name: string; points: string[] }[] = [
       "Real parsers in the browser: PDF (with passwords), Excel, CSV and pasted SMS alerts; 14 statement layouts and 12 alert formats under test.",
       "Real tax engine: NTA 2025 bands and reliefs, PAYE and WHT credits, crypto gains, the old law for comparison.",
       "Real AI: Claude Haiku 5.5 behind /api/classify, only for lines the rules can't decide.",
-      "938 automated tests run by one command, npm run verify (lint, types, tests, production build).",
+      "902 automated tests run by one command, npm run verify (lint, types, tests, production build).",
     ],
   },
   {

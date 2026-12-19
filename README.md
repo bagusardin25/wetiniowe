@@ -6,7 +6,7 @@
 
 **Your inflow no be your income.** Upload a Nigerian bank statement and see which money the Nigeria Tax Act 2025 actually counts as income, what you owe for 2026, and how to file by 31 March 2027.
 
-[Live demo](https://wetiniowe.vercel.app) · [Video ≤ 2:00 on X](#) (not yet) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
+[Live demo](https://wetiniowe.vercel.app) · [**For judges: the 2-minute tour**](https://wetiniowe.vercel.app/judges) · [Video ≤ 2:00 on X](#) (not yet) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
 
 <p align="center">
   <img src="docs/screenshots/desktop-home.png" alt="WetinIOwe landing page: 'Your inflow no be your income.' with a stamped example statement and three sample people to try" width="100%">
@@ -18,12 +18,13 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 
 ## Verify in 2 minutes
 
-1. Open https://wetiniowe.vercel.app and tap a **sample statement** (no signup).
+1. Open https://wetiniowe.vercel.app/?demo=tolu (or tap a **sample statement** on the home page; no signup). The [judges' tour](https://wetiniowe.vercel.app/judges) has the same route with timings.
 2. Watch the sorting machine stamp each inflow Income / Not income / Ask me, then tap any line to change it, or switch to **By sender** to change a whole group.
 3. On **Rent & reliefs**, see rent and work costs already found in the money that went out. Untick anything that isn't right.
 4. Read the tax receipt: inflow vs income, 2026 tax, **Old law (PITA) vs 2026 law (NTA 2025)** comparison, what to set aside each month until 31 March, when your tax-free ₦800k ran out, what the "every transfer is taxed" myth would have cost, and a printable **Self-Assessment Computation Sheet**.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
-6. To run it locally: `npm install && npm run verify` (lint, typecheck, 798 unit tests, production build).
+6. Try to break it: type any narration into **Try to fool the sorter** on the home page. It is stamped live by the same rules, shows exactly what the AI would see after names and numbers are removed, and can ask the AI about an unclear line.
+7. To run it locally: `npm install && npm run verify` (lint, typecheck, 902 unit tests, production build).
 
 ## Screenshots
 
@@ -63,12 +64,16 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 - Reads PDF (including password-protected and USD/GBP/EUR statements), Excel `.xlsx`, HTML `.xls`, CSV, and pasted SMS or app alerts, however they are separated.
 - Statements or mixed-currency alerts in USD, GBP or EUR are detected per currency and converted at the official CBN rate you enter (leaving Naira lines untouched).
 - Statement periods are read from PDF/CSV headers (`Period: ...`) and combined credit/debit dates so full-year accounts with late inflows are not over-projected.
+- Each amount keeps its own currency (a `$1,200` line in a naira file is asked about, never read as ₦1,200), month-first files (`01/15/2026`) are recognised, impossible dates (`31/02`) are refused, and every line it couldn't read is named in a message instead of being dropped silently.
+- Credits sent from the account holder's own name (printed above the statement's table) are recognised as your own money moving.
+- Large statements stay quick: the list shows 60 lines at a time, and unclear lines go to the AI once per sender, batch by batch, keeping every answer already received.
 - Several accounts at once: a credit that matches a debit from another of your accounts is stamped "your own money moved", so the same naira is never counted twice. Lines that overlapping statements share are also counted only once.
 
 **Sorts what came in**
 - Rules handle the obvious lines: platform payouts, salary, POS takings, family support, transfers between your own accounts, refunds, loans and ajo payouts.
 - Crypto sales go to *Ask me*, because only the gain is income.
-- Unclear lines get an AI suggestion, and every label can be changed with one tap.
+- "Gift" or "support" from someone the rules can't place goes to *Ask me*: a gift from family isn't income, a "gift" from a client is.
+- Unclear lines get an AI suggestion (marked **AI** on the line, with an *AI picks* filter), and every label can be changed with one tap.
 - Sender choices you mark on your own uploaded files or pasted alerts are remembered on your device so repeat uploads sort automatically (with one-tap *Forget saved rules*).
 
 **Finds reliefs and costs in your money out**
@@ -91,7 +96,7 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 - A live-preview shareable card PNG (with optional amount hiding), a WhatsApp message, a calendar reminder for 31 March 2027, a "tax pack" CSV with every line and its reason, and figures ready to copy into your State IRS form.
 
 **Easy to use**
-- Full English and Nigerian Pidgin toggle across every screen, including `/privacy`, upload errors and the AI's own explanations (505 tested UI strings). The computation sheet stays in formal English for the tax office.
+- Full English and Nigerian Pidgin toggle across every screen, including `/privacy`, upload errors and the AI's own explanations (605 tested UI strings). The computation sheet stays in formal English for the tax office.
 - On a phone the receipt starts with the answer (tax for 2026, file by 31 March, what to do); the timeline, what-if and old-vs-new law fold into "More about your year".
 - Every receipt says who sorted the lines: the rules, the AI or you.
 - **The working, under every receipt:** a waterfall from money in to taxable income, the 2026 bands drawn as blocks (width = income in the band, height = its rate, so each block's area is the tax), each band as "₦X × rate = tax", PAYE and WHT credits, and every deduction with the statement lines it came from and its section of the Act.
@@ -103,7 +108,8 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 ## How it works
 
 - **Your statement stays in your browser.** Parsing and the tax engine run in your browser. Your statement is not uploaded or stored ([privacy page](https://wetiniowe.vercel.app/privacy)).
-- **Only unclear lines reach the AI.** They go to Claude Haiku 5.5 through `POST /api/classify`. Before they leave the browser, account numbers, phone numbers, cards, emails, bank references and people's names are replaced, for example `TRF FROM [NAME]`. The server redacts them again. Requests are capped at 40 lines and rate-limited per IP. Crypto sales are never sent.
+- **Only unclear lines reach the AI, and you can switch it off.** They go to Claude Haiku 5.5 through `POST /api/classify`: the narration and the amount, nothing else. Before they leave the browser, account numbers, phone numbers, cards, emails, street addresses, bank references and people's names are replaced, for example `TRF FROM [NAME]`. The server redacts them again. Untick *Ask AI* on the upload screen and nothing leaves the browser at all. Crypto sales are never sent.
+- **The browser enforces it.** A Content-Security-Policy with `connect-src 'self'` means the page can only talk to its own site, and the API answers only this site's own pages (requests without a same-origin browser header are refused). Requests are capped at 40 lines and 32 KB, and rate-limited per IP.
 - **Nothing goes to tax offices.** Nothing is sent to the NRS, FIRS, any State IRS or any bank.
 
 ## What's real vs sample
@@ -131,6 +137,7 @@ Expected labels were written by hand before reading any AI output (`evals/`). Th
 | 3 sample PDFs in `public/samples/`, names masked, 17 Dec, 2 runs | 44 | AI 12/12 in both runs; **100%** |
 | 30 new narrations (Pidgin, abbreviations, shared bills, bare names), before fixes, 16 Dec | 30 | **96.7%** (86.7% counting only first-choice labels). This found two failure types: first names that are English words ("Blessing", "Gift"), and goods ("2 bags of rice") read as support |
 | 15 fresh narrations, after fixing those, 16 Dec | 15 | **93.3%** in every run. The remaining miss: a shared cost ("our group assignment printing") read as income |
+| All of the above again after the 19 Dec rule changes, 2 runs | 172 + 44 + 30 + 15 | demo 172/172 (rules 136/136, AI 36/36); sample PDFs 44/44; the 30 narrations 30/30 (93.3% first-choice); the 15 fresh ones 93.3%, the same miss |
 
 In practice:
 - The AI only sees lines the rules can't decide.
@@ -151,6 +158,8 @@ On 16 Dec 2026 five testers worked through the app with fictional data, each in 
 
 Their findings were fixed on 17 Dec (#12): dollar statements, pasted alerts with blank lines, crypto sales, overlapping statements, PAYE "not sure", name masking, traders' supplier costs, relief values, and more. Each finding has a regression test in `lib/findings.test.ts`.
 
+On 17 Dec a second round of four testers (function, UX and accessibility, privacy and security, edge cases and performance) reported about 45 findings: a 20,000-line statement froze the tab, a `Type` column read "Online Purchase" as money in, a `$` line turned a naira file into dollars, a shop purchase could cancel an invoice paid into another account, names after a dash or colon reached the AI, and more. They were fixed on 19 Dec, each with a regression test in `lib/findings-dec17.test.ts`.
+
 ## Honest limits
 
 - **An estimate, not tax advice.** The government has acknowledged errors in the new tax acts and is preparing a corrective finance law.
@@ -158,7 +167,8 @@ Their findings were fixed on 17 Dec (#12): dollar statements, pasted alerts with
 - **Traders.** Supplier and stock payments count as business costs, but there is no separate cost-of-goods mode yet.
 - **PAYE estimate.** It grosses up the salary that landed, without the reliefs your employer may have applied. Use your payslips when you have them.
 - **Not handled yet:** the late-filing penalty is stated, not added to what you owe. Rent paid for several years at once is split per year only when you say how many years it covers.
-- **Files.** Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, and CSV/alert layouts on the column names and wordings of 14 banks and wallets, not on real customer files.
+- **Rate limiting** is counted per server instance, not in a shared store.
+- **Files.** PDFs longer than 250 pages are read up to page 250, with a message saying so. Scanned or photographed PDFs have no text to read; use Excel or pasted alerts for those. PDF layouts were tested on generated statements, and CSV/alert layouts on the column names and wordings of 14 banks and wallets, not on real customer files.
 - **State revenue services.** Official agency names for 14 states, and e-filing portal links for the 12 whose sites opened on 17 Dec 2026 (Lagos, FCT, Kwara, Rivers, Oyo, Ogun, Kaduna, Enugu, Edo, Delta, Anambra, Akwa Ibom). Kano and Ondo keep their names without a link. For the other 23 states, the app says "the `<State>` State revenue service" rather than guess.
 
 ## Sources
@@ -183,7 +193,7 @@ This needs Node.js 20.9 or newer (`.nvmrc` pins 22). CI runs the same `verify` s
 ## Project structure
 
 ```text
-app/              page, privacy page, /api/classify, icon and link-preview image
+app/              page, /judges tour, privacy page, /api/classify, icon and link-preview image
 components/       screens (home, add statement, sorting machine, sort, reliefs, receipt), motion, Pidgin switch
 lib/              tax engine, parsers, rules, account matching, reliefs, redaction, exports (+ *.test.ts)
 evals/            AI accuracy evals with hand-written expected labels

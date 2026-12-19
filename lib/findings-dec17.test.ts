@@ -236,8 +236,9 @@ describe("medium: the AI endpoint is this site's alone", () => {
   });
 
   it("asks for only as many tokens as the lines need", () => {
-    expect(maxTokensFor(1)).toBe(490);
-    expect(maxTokensFor(40)).toBe(4000);
+    expect(maxTokensFor(1)).toBe(1650);
+    expect(maxTokensFor(12)).toBe(3300);
+    expect(maxTokensFor(40)).toBe(4096);
   });
 
   it("keeps links, emails and numbers a sender wrote out of the AI's explanation", () => {

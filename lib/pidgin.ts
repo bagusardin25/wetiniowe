@@ -464,14 +464,14 @@ export const PIDGIN: Record<string, string> = {
   "PDF, Excel, CSV files and pasted alerts are read inside this browser tab. They are not uploaded to our server or stored by us. A PDF password is used only in the tab, to open the file.":
     "We dey read PDF, Excel, CSV files and pasted alerts inside this browser tab only. We no dey upload dem go our server or store dem. Na only inside this tab we dey use PDF password to open the file.",
   "What the AI sees": "Wetin AI dey see",
-  "Only the narrations the rules could not sort, with their amounts. Before they leave your device, account numbers, phone numbers, cards, emails, bank references and people's names are replaced (for example \"TRF FROM [NAME]\"). They pass through our server to Anthropic's Claude API, which suggests a label. Crypto sales are never sent.":
-    "Na only the narrations wey our rules no fit sort, with their amounts. Before dem comot your device, we go remove account numbers, phone numbers, cards, emails, bank references and people names (like \"TRF FROM [NAME]\"). Dem pass our server go Anthropic Claude API wey go suggest label. We no dey send crypto sales at all.",
+  "Only the narrations the rules could not sort, with their amounts. Before they leave your device, account numbers, phone numbers, cards, emails, bank references and people's names are replaced (for example \"TRF FROM [NAME]\"). They pass through our server to Anthropic's Claude API, which suggests a label. Crypto sales are never sent. Untick \"Ask AI about lines the rules can't sort\" on the upload screen and nothing is sent at all.":
+    "Na only the narrations wey our rules no fit sort, with their amounts. Before dem comot your device, we go remove account numbers, phone numbers, cards, emails, bank references and people names (like \"TRF FROM [NAME]\"). Dem pass our server go Anthropic Claude API wey go suggest label. We no dey send crypto sales at all. Untick \"Ask AI about lines wey the rules no fit sort\" for the upload screen and nothing go comot at all.",
   "Nothing goes to tax offices or banks": "Nothing dey go tax office or bank",
   "WetinIOwe does not send anything to the NRS, FIRS, any State Internal Revenue Service or any bank. Filing your return is something you do yourself, with figures you have checked.":
     "WetinIOwe no dey send anything to NRS, FIRS, any State Internal Revenue Service or any bank. Na you go file your return by yourself, with the figures wey you don check.",
   "No account, no tracking": "No account, no tracking",
-  "There is no signup and no analytics or advertising tracking. Your sorting is kept in this tab so a refresh doesn't lose it, and on this device only if you tick \"Keep my sorting on this device\". Start over deletes it. Sender choices you mark on your own uploaded files or pasted alerts are remembered on this device so repeat uploads sort faster (tap \"Forget saved rules\" anytime to clear them). Your language choice is remembered on this device.":
-    "No signup, no analytics, no advert tracking. Your sorting dey stay inside this tab so refresh no go wipe am, and e go stay for this device only if you tick \"Keep my sorting for this device\". Start again go delete am. Sender choices wey you mark for your own uploaded files or pasted alerts go stay for this device so next upload go sort faster (tap \"Forget saved rules\" anytime to clear dem). This device go remember your language choice.",
+  "There is no signup and no analytics or advertising tracking. Your sorting is kept in this tab so a refresh doesn't lose it, and on this device only if you tick \"Keep my sorting on this device\". Start over deletes it, and the sender choices remembered on this device. Sender choices you mark on your own uploaded files or pasted alerts are remembered on this device so repeat uploads sort faster (tap \"Forget saved rules\" anytime to clear them). Your language choice is remembered on this device.":
+    "No signup, no analytics, no advert tracking. Your sorting dey stay inside this tab so refresh no go wipe am, and e go stay for this device only if you tick \"Keep my sorting for this device\". Start again go delete am, plus the sender choices wey this device remember. Sender choices wey you mark for your own uploaded files or pasted alerts go stay for this device so next upload go sort faster (tap \"Forget saved rules\" anytime to clear dem). This device go remember your language choice.",
   Hosting: "Hosting",
   "The site runs on Vercel, which keeps standard request logs. Your IP address is used briefly, in memory, to limit how often the AI can be asked.":
     "The site dey run for Vercel, wey dey keep normal request logs. We use your IP address briefly for memory only, to limit how many times people fit ask AI.",
@@ -479,7 +479,7 @@ export const PIDGIN: Record<string, string> = {
   "Figures follow the Nigeria Tax Act 2025 as summarised by public sources. Check them, or ask a tax professional, before you file.":
     "The figures follow Nigeria Tax Act 2025 as public sources summarise am. Check dem well, or ask tax professional, before you file.",
   "The code is open source:": "The code dey open source:",
-  "Last updated 17 December 2026.": "Last updated 17 December 2026.",
+  "Last updated 19 December 2026.": "Last updated 19 December 2026.",
 
   // Old Law vs NTA 2025, Computation Sheet, State IRS Portals & Remembered Sender Rules
   "Old law (PITA) vs 2026 law (NTA 2025)": "Old law (PITA) vs 2026 law (NTA 2025)",
