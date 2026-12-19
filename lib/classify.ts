@@ -11,6 +11,11 @@ interface Rule {
 const BUSINESS = /\b(LTD|LIMITED|ENTERPRISES?|VENTURES|TECHNOLOGIES|TECH|AGENCY|GLOBAL|INC|PLC|STUDIOS?|MEDIA|CONCEPTS|SERVICES|PRODUCTIONS?|SOLUTIONS|HOLDINGS|INTL|INTERNATIONAL|NIG\b|NIGERIA LTD)\b/;
 // Explicit personal/family cues that should not be hijacked by "POS TRANSFER FROM MUMMY" or "PAYMENT FOR SCHOOL FEES".
 const PERSONAL_FAMILY = /\b(UPKEEP|POCKET MONEY|FEEDING|SCHOOL FEES|FOR FOOD|TRANSPORT FARE|T-?FARE|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|AUNTY|UNCLE|FAMILY|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?)\b/;
+// Any family or relationship word, short forms included ("BRO", "SIS"), for rules that must give way to it.
+const FAMILY_ANY = /\b(UPKEEP|POCKET MONEY|FEEDING|SCHOOL FEES|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|BRO|SIS|AUNTY|AUNT|UNCLE|COUSIN|FAMILY|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?|GRANDMA|GRANDPA)\b/;
+// Banks and wallets someone can move their own money from ("FROM MY GTBANK", "FROM MY OWN PALMPAY").
+const OWN_BANKS =
+  "OPAY|KUDA|GT ?BANK|GTB|GTCO|GUARANTY|ACCESS|ZENITH|MONIEPOINT|PALMPAY|UBA|FIRST ?BANK|FBN|WEMA|ALAT|FCMB|STERLING|FIDELITY|STANBIC|UNION|ECOBANK|POLARIS|KEYSTONE|JAIZ|PROVIDUS|CARBON|VFD|PAGA|FAIRMONEY|RENMONEY|GREY|PAYONEER|CHIPPER|LEMFI|WISE|DOM(?:ICILIARY)?|SAVINGS|WALLET|ACCOUNT|ACCT";
 const WORK_SUPPORT = /\b(IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|DEV(?:ELOPMENT)?|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT\b/;
 
 // Order matters: the first match wins.
@@ -18,19 +23,29 @@ const RULES: Rule[] = [
   {
     reason: "refund_reversal",
     category: "not_income",
-    test: /\b(REVERSAL|RVSL|REVERSED|REFUND|RETURNED|CHARGE ?BACK|FAILED (TRF|TRANSFER|TXN))\b/,
+    test: /\b(REVERSAL|RVSL|REVERSED|REFUND|RETURNED|CHARGE ?BACK|CONTRA ENTRY|FAILED (TRF|TRANSFER|TXN))\b/,
     explanation: "A refund or reversal gives back your own money. It isn't new income.",
   },
   {
     reason: "loan",
     category: "not_income",
-    test: /\b(LOAN|DISBURSE(MENT|D)?|CARBON|FAIRMONEY|PALMCREDIT|RENMONEY|BRANCH INTL|QUICKCHECK|EASYBUY)\b/,
+    test: /\b(LOAN|DISBURSE(MENT|D)?|PALMCREDIT|BRANCH INTL|QUICKCHECK|EASYBUY)\b/,
+    explanation: "Borrowed money has to be paid back, so it isn't income.",
+  },
+  {
+    // Carbon, FairMoney and Renmoney are lenders and banks: a transfer through them is not a loan.
+    reason: "loan",
+    category: "not_income",
+    test: /\b(CARBON|FAIRMONEY|RENMONEY)\b/,
+    not: /\b(TRANSFER|TRF|TRSF|NIP|FROM|PAYMENT|INVOICE)\b/,
     explanation: "Borrowed money has to be paid back, so it isn't income.",
   },
   {
     reason: "ajo_payout",
     category: "not_income",
     test: /\b(AJO|ESUSU|ADASHE|THRIFT|COOPERATIVE|COOP|CONTRIBUTION PAYOUT)\b/,
+    // "COOP SALARY": a cooperative paying its staff is salary, not an ajo payout.
+    not: /\b(SALARY|PAYROLL|WAGES?)\b/,
     explanation: "An ajo payout returns what you contributed. It isn't income.",
   },
   {
@@ -43,13 +58,16 @@ const RULES: Rule[] = [
   {
     reason: "self_transfer",
     category: "not_income",
-    test: /\b(OWN ACC(OUN)?T|SELF( ?TRANSFER)?|SAVINGS? (WITHDRAWAL|TRF|TRANSFER)|PIGGYVEST|SAFELOCK|FLEX (NAIRA|DOLLAR)|COWRYWISE|OWEALTH|SAFEBOX|KUDA SAVE|TARGET SAVINGS|SPEND ?(?:AND|&) ?SAVE|FIXED DEPOSIT|WALLET TO BANK|INTERNAL (TRF|TRANSFER)|MOVE(D)? FROM MY|FROM MY (OPAY|KUDA|GTB|ACCESS|ZENITH|MONIEPOINT|PALMPAY|UBA|FIRST ?BANK))\b/,
+    test: new RegExp(String.raw`\b(OWN ACC(OUN)?T|SELF( ?TRANSFER)?|SAVINGS? (WITHDRAWAL|TRF|TRANSFER)|PIGGYVEST|SAFELOCK|FLEX (NAIRA|DOLLAR)|COWRYWISE|OWEALTH|SAFEBOX|KUDA SAVE|TARGET SAVINGS|SPEND ?(?:AND|&) ?SAVE|FIXED DEPOSIT|WALLET TO BANK|INTERNAL (TRF|TRANSFER)|MOVE(D)? FROM MY|FROM MY OWN|FROM MY (?:OTHER )?(?:${OWN_BANKS}))\b`),
     explanation: "Money moved between your own accounts or savings apps is counted once, when it was first earned.",
   },
   {
     reason: "platform_payout",
     category: "income",
-    test: /\b(PAYONEER|UPWORK|FIVERR|DEEL|REMOTE\.?COM|GREY|GEEGPAY|RAENEST|CLEVA|ELEVATE ?PAY|NATIVE ?TEAMS|GUSTO|RIPPLING|CHIPPER|WISE|STRIPE|PAYPAL|TOPTAL|CONTRA|OYSTER|RIVERMATE|LEMFI)\b/,
+    // "GREY" after a first name ("NIP FROM JOHN GREY") is a surname, not the Grey app.
+    test: /\b(PAYONEER|UPWORK|FIVERR|DEEL|REMOTE\.?COM|(?<!FROM [A-Z]+ )GREY|GEEGPAY|RAENEST|CLEVA|ELEVATE ?PAY|NATIVE ?TEAMS|GUSTO|RIPPLING|STRIPE|PAYPAL|TOPTAL|CONTRA|OYSTER|RIVERMATE)\b/,
+    // "LEMFI TRANSFER FROM AUNTY": a family word means the app only carried a personal transfer.
+    not: FAMILY_ANY,
     explanation: "A payout from a work platform is money you earned.",
   },
   {
@@ -83,9 +101,24 @@ const RULES: Rule[] = [
   {
     reason: "family_support",
     category: "not_income",
-    test: /\b(UPKEEP|POCKET MONEY|FEEDING|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|BRO|SIS|AUNTY|UNCLE|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?|BIRTHDAY|HBD|WEDDING|SCHOOL FEES|HOSPITAL|FAMILY|FOR FOOD|TRANSPORT FARE|T-?FARE|GIFT|SUPPORT)\b/,
+    test: /\b(UPKEEP|POCKET MONEY|FEEDING|MUM|MUMMY|MOMMY|MAMA|DADDY|DAD|PAPA|BROTHER|SISTER|BRO|SIS|AUNTY|AUNT|UNCLE|COUSIN|BOYFRIEND|GIRLFRIEND|BAE|HUBBY|HUSBAND|WIFEY?|FIANC[EÉ]E?|GRANDMA|GRANDPA|BIRTHDAY|HBD|WEDDING|SCHOOL FEES|HOSPITAL|FAMILY|FOR FOOD|TRANSPORT FARE|T-?FARE)\b/,
     not: WORK_SUPPORT,
     explanation: "Family support or a personal gift is generally not income: tax is on what you earn, not on money moving.",
+  },
+  {
+    // "gift" or "support" from someone we can't place: a client can write "gift" too, so the user decides.
+    reason: "unknown",
+    category: "unsure",
+    test: /\b(GIFT|GIFTS|SUPPORT|ASSIST|HELP)\b/,
+    not: WORK_SUPPORT,
+    explanation: "Says \"gift\" or \"support\". A real gift from family or friends isn't income, but a \"gift\" from a client or fan for your work is. Who sent it?",
+  },
+  {
+    // LemFi, Wise and Chipper carry both pay from clients abroad and money from family.
+    reason: "unknown",
+    category: "unsure",
+    test: /\b(LEMFI|WISE|CHIPPER)\b/,
+    explanation: "Came through a money-transfer app. That can be pay from a client abroad or money from family. Which was it?",
   },
 ];
 
@@ -174,10 +207,48 @@ export function classifyAll(txns: Txn[]): ClassifiedTxn[] {
   return txns.map(classifyByRules);
 }
 
+const words = (s: string) => s.toUpperCase().replace(/[^A-Z]+/g, " ").trim().split(" ").filter((w) => w.length >= 2);
+
+/**
+ * A credit sent from the account holder's own name ("TOLU ADEYEMI — From GTBank" on Tolu's
+ * statement) is their own money moving. Lines the rules already call income for a clear
+ * reason, and your own answers, are left alone.
+ */
+export function applyOwnerNames(txns: ClassifiedTxn[], owners: string[]): ClassifiedTxn[] {
+  const names = owners.map(words).filter((w) => w.length >= 2);
+  if (!names.length) return txns;
+  return txns.map((t) => {
+    if (t.source === "user" || (t.category === "income" && t.reason !== "platform_payout") || t.reason === "self_transfer") return t;
+    const have = new Set(words(t.narration));
+    const name = names.find((n) => n.every((w) => have.has(w)));
+    if (!name) return t;
+    return {
+      ...t,
+      category: "not_income",
+      reason: "self_transfer",
+      confidence: 0.85,
+      source: "rule",
+      explanation: `Sent from ${name.join(" ")}, the name on this statement, so it's your own money moving between accounts.`,
+    };
+  });
+}
+
 const MONTH_WORDS = /\b(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)\b/g;
+
+const keyCache = new Map<string, string>();
 
 /** Lines that repeat every month ("PAYONEER PAYOUT 0123…", "INV-102", "SALARY MARCH") share one key. */
 export function similarKey(narration: string): string {
+  // Asked for every line on every tap; remember the answer so a big statement stays quick.
+  const hit = keyCache.get(narration);
+  if (hit !== undefined) return hit;
+  if (keyCache.size > 50_000) keyCache.clear();
+  const key = computeSimilarKey(narration);
+  keyCache.set(narration, key);
+  return key;
+}
+
+function computeSimilarKey(narration: string): string {
   return narration
     .toUpperCase()
     .replace(/\d+/g, "#")
@@ -205,7 +276,9 @@ export function groupBySender(txns: ClassifiedTxn[]): SenderGroup[] {
   const map = new Map<string, ClassifiedTxn[]>();
   for (const t of txns) {
     const k = similarKey(t.narration);
-    map.set(k, [...(map.get(k) ?? []), t]);
+    const list = map.get(k);
+    if (list) list.push(t);
+    else map.set(k, [t]);
   }
   return [...map.entries()]
     .map(([key, lines]) => {
