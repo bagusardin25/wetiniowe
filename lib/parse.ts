@@ -1,4 +1,4 @@
-import { parseAmount } from "./money";
+import { MAX_LINE_AMOUNT, parseAmount } from "./money";
 import { daysBetween, TAX_YEAR } from "./tax";
 import type { ParseResult, StatementPeriod, Txn } from "./types";
 import { excelSerialToISO, readSpreadsheetRows } from "./xlsx";
@@ -12,17 +12,25 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 function validISO(y: number, m: number, d: number): string | null {
   if (y < 100) y += 2000;
-  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return null;
+  if (m < 1 || m > 12 || d < 1 || y < 2000 || y > 2100) return null;
+  // A real calendar day: 31 Feb or 29 Feb 2026 round-trips to a different date.
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return `${y}-${pad(m)}-${pad(d)}`;
 }
 
-/** Parse dates as Nigerian banks write them. Numeric dates are day-first. */
-export function parseDate(raw: string): string | null {
+const NUMERIC_DATE = /(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/;
+
+/**
+ * Parse dates as Nigerian banks write them. Numeric dates are day-first unless the
+ * file shows it is month-first (see dateOrderOf): "03/04/2026" is 3 April.
+ */
+export function parseDate(raw: string, monthFirst = false): string | null {
   const s = raw.trim();
   let m = s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); // 2026-03-14
   if (m) return validISO(+m[1], +m[2], +m[3]);
-  m = s.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/); // 14/03/2026
-  if (m) return validISO(+m[3], +m[2], +m[1]);
+  m = s.match(NUMERIC_DATE); // 14/03/2026 (or 03/14/2026 in a month-first file)
+  if (m) return monthFirst ? validISO(+m[3], +m[1], +m[2]) : validISO(+m[3], +m[2], +m[1]);
   m = s.match(/(\d{1,2})(?:st|nd|rd|th)?[-\s]([A-Za-z]{3,9})[-\s,]+(\d{2,4})/i); // 14-Mar-2026, 14th March 2026
   if (m && monthOf(m[2])) return validISO(+m[3], monthOf(m[2]), +m[1]);
   m = s.match(/([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})/i); // Mar 14, 2026
@@ -30,8 +38,26 @@ export function parseDate(raw: string): string | null {
   return null;
 }
 
-function parseCellDate(raw: string, fromExcel: boolean): string | null {
-  const parsed = parseDate(raw);
+/**
+ * Day-first or month-first, from the whole date column: a first number above 12 ("14/03")
+ * proves day-first; a second number above 12 ("03/14") with none of the first kind proves
+ * month-first. With no proof either way, Nigerian day-first wins.
+ */
+export function dateOrderOf(cells: string[]): "dmy" | "mdy" {
+  let dayFirst = 0;
+  let monthFirst = 0;
+  for (const c of cells) {
+    if (/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(c)) continue;
+    const m = c.match(NUMERIC_DATE);
+    if (!m) continue;
+    if (+m[1] > 12 && +m[2] <= 12) dayFirst++;
+    else if (+m[2] > 12 && +m[1] <= 12) monthFirst++;
+  }
+  return monthFirst > 0 && dayFirst === 0 ? "mdy" : "dmy";
+}
+
+function parseCellDate(raw: string, fromExcel: boolean, monthFirst = false): string | null {
+  const parsed = parseDate(raw, monthFirst);
   if (parsed) return parsed;
   if (fromExcel) {
     const trimmed = raw.trim();
@@ -140,11 +166,13 @@ function combineNarration(narration: string, counterparty: string): string {
 
 function periodFromDates(from: string, to: string): StatementPeriod {
   const [a, b] = from <= to ? [from, to] : [to, from];
-  // Calendar months touched, inclusive (Jan 4 – Dec 12 = 12). Very short
-  // statements fall back to days so one week is not counted as a month.
+  // Calendar months touched (Jan 4 – Dec 12 = 12, since a statement's first and last
+  // lines rarely sit on the 1st and the 31st), but never more than one month beyond the
+  // days actually covered, so one week stays 1 month. One rule for every length: a day
+  // more never moves the count by more than one (20 Jan – 5 Mar and 20 Jan – 7 Mar are both 3).
   const span = (+b.slice(0, 4) * 12 + +b.slice(5, 7)) - (+a.slice(0, 4) * 12 + +a.slice(5, 7)) + 1;
-  const byDays = Math.round((daysBetween(a, b) + 1) / 30.44);
-  const months = Math.min(12, Math.max(1, byDays < 2 ? Math.max(1, byDays) : span));
+  const byDays = Math.ceil((daysBetween(a, b) + 1) / 30.44 - 0.1) + 1;
+  const months = Math.min(12, span, Math.max(1, byDays));
   return { from: a, to: b, months };
 }
 
@@ -282,6 +310,56 @@ export function convertToNaira(parsed: ParseResult, rates: number | Record<strin
   };
 }
 
+// Words a "Type" column uses for money in and money out, matched as whole words:
+// "Online Purchase" holds "in" only inside "online", and is money out.
+const TYPE_IN = new Set(["cr", "credit", "credited", "in", "inflow", "inward", "deposit", "deposited", "received", "receive", "lodgement", "lodgment", "c"]);
+const TYPE_OUT = new Set([
+  "dr", "debit", "debited", "out", "outflow", "outward", "withdrawal", "withdraw", "purchase", "payment", "charge", "charges", "fee", "fees",
+  "maintenance", "funding", "airtime", "data", "bill", "bills", "levy", "vat", "stamp", "duty", "transfer-out", "sent", "d",
+]);
+
+function typeDirection(raw: string): "in" | "out" | null {
+  const words = raw.toLowerCase().split(/[^a-z-]+/).filter(Boolean);
+  if (words.some((w) => TYPE_OUT.has(w))) return "out";
+  if (words.some((w) => TYPE_IN.has(w))) return "in";
+  return null;
+}
+
+/** "NGN"/"₦" → naira, "$"/"USD" → USD, …; null when the cell names no currency. */
+function cellCurrency(raw: string | undefined): string | null {
+  if (!raw) return null;
+  if (/₦|\bNGN\b|naira/i.test(raw)) return "NGN";
+  if (/US\$|\$|\bUSD\b/i.test(raw)) return "USD";
+  if (/£|\bGBP\b/i.test(raw)) return "GBP";
+  if (/€|\bEUR\b/i.test(raw)) return "EUR";
+  return null;
+}
+
+/** The account holder's name from the lines above the table ("Account Name: ADA OBI"). */
+export function ownerOf(lines: string[]): string | null {
+  for (const raw of lines) {
+    const m = raw.match(/\b(?:account|acct|a\/c)\s*(?:holder|name)\s*[:,\-]?\s*([A-Za-z][A-Za-z'.-]*(?:[ ,]+[A-Za-z][A-Za-z'.-]*){1,3})/i);
+    if (!m) continue;
+    const name = m[1]
+      .replace(/\b(?:account|acct|number|no|currency|period|statement|branch|address|type)\b.*$/i, "")
+      .replace(/[\s,]+$/, "")
+      .trim();
+    if (name.split(/[\s,]+/).filter((w) => w.length >= 2).length >= 2) return name.toUpperCase();
+  }
+  return null;
+}
+
+function withoutCurrency(t: Txn): Txn {
+  const next = { ...t };
+  delete next.currency;
+  return next;
+}
+
+function skippedNote(n: number, example: string | null): string {
+  const what = n === 1 ? "1 line" : `${n} lines`;
+  return example ? `We skipped ${what} we couldn't read, like "${example}".` : `We skipped ${what} we couldn't read.`;
+}
+
 /** Shared table extractor used by CSV, .xlsx, PDF, and HTML-table .xls statements. */
 export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolean; preamble?: string[] }): ParseResult {
   const fromExcel = opts?.fromExcel ?? false;
@@ -305,33 +383,64 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
     };
   }
   const c = cols;
+  const body = rows.slice(headerAt + 1);
+  const monthFirst = dateOrderOf(body.map((r) => r[c.date] ?? "")) === "mdy";
   let skippedDebits = 0;
+  let unreadable = 0;
+  let unreadableExample: string | null = null;
+  let duplicates = 0;
+  const seenRows = new Set<string>();
   let txns: Txn[] = [];
   const outflows: Txn[] = [];
-  rows.slice(headerAt + 1).forEach((r, i) => {
-    const date = parseCellDate(r[c.date] ?? "", fromExcel) ?? "";
+  const markUnreadable = (cell: string) => {
+    unreadable++;
+    unreadableExample ??= cell.trim().slice(0, 24) || null;
+  };
+  body.forEach((r, i) => {
+    // The very same row twice (same date, words, amounts and balance) is one payment exported twice.
+    const rowKey = r.map((x) => x.trim()).join("\u0001");
+    if (seenRows.has(rowKey)) {
+      duplicates++;
+      return;
+    }
+    seenRows.add(rowKey);
+    const dateCell = r[c.date] ?? "";
+    const date = parseCellDate(dateCell, fromExcel, monthFirst) ?? "";
     const narration = combineNarration(r[c.narration] ?? "", c.counterparty >= 0 ? (r[c.counterparty] ?? "") : "");
     let amount: number | null = null;
     let out: number | null = null;
+    let moneyCell = "";
     if (c.credit >= 0) {
-      amount = parseAmount(r[c.credit]);
-      if (amount != null && amount < 0) amount = null;
+      moneyCell = r[c.credit] ?? "";
+      amount = parseAmount(moneyCell);
+      if (amount != null && amount < 0) {
+        // A minus in the money-in column is not money in: show it as skipped, never drop it silently.
+        markUnreadable(moneyCell);
+        amount = null;
+      } else if (amount == null && moneyCell.trim() && !/^[-–—0.,\s]*$/.test(moneyCell)) markUnreadable(moneyCell);
       if (c.debit >= 0) {
         const d = parseAmount(r[c.debit]);
         if (d) out = Math.abs(d);
       }
     } else if (c.amount >= 0) {
-      const v = parseAmount(r[c.amount]);
-      const t = c.type >= 0 ? (r[c.type] ?? "").toLowerCase() : "";
-      if (v != null) {
-        if (t) {
-          amount = /cr|credit|in/.test(t) && !/dr|debit|out/.test(t) ? Math.abs(v) : null;
-          if (amount == null && /dr|debit|out/.test(t)) out = Math.abs(v);
-        } else {
-          amount = v > 0 ? v : null;
-          if (v < 0) out = -v;
-        }
+      moneyCell = r[c.amount] ?? "";
+      const v = parseAmount(moneyCell);
+      const t = c.type >= 0 ? (r[c.type] ?? "").trim() : "";
+      if (v == null) {
+        if (moneyCell.trim() && !/^[-–—0.,\s]*$/.test(moneyCell)) markUnreadable(moneyCell);
+      } else if (t) {
+        const dir = typeDirection(t);
+        if (dir === "in") amount = Math.abs(v);
+        else if (dir === "out") out = Math.abs(v);
+        else markUnreadable(t);
+      } else {
+        amount = v > 0 ? v : null;
+        if (v < 0) out = -v;
       }
+    }
+    if (amount != null && amount > MAX_LINE_AMOUNT) {
+      markUnreadable(moneyCell);
+      amount = null;
     }
     if (amount == null || amount === 0) {
       if (!date && narration === "(no description)") return; // footer or blank row
@@ -339,21 +448,47 @@ export function parseStatementRows(rows: string[][], opts?: { fromExcel?: boolea
       if (out && date) outflows.push({ id: `d${i + 1}`, date, narration, amount: out });
       return;
     }
-    txns.push({ id: `c${i + 1}`, date, narration, amount });
+    // Money in with a date we can't place ("13/13/2026", "31/02/26") can't be put in a tax year.
+    if (!date && dateCell.trim()) {
+      markUnreadable(dateCell);
+      return;
+    }
+    const cur = cellCurrency(moneyCell);
+    txns.push({ id: `c${i + 1}`, date, narration, amount, ...(cur && cur !== "NGN" ? { currency: cur } : {}) });
   });
-  const currency = detectCurrency(rows, headerAt, [c.credit, c.debit, c.amount], opts?.preamble);
+  if (unreadable) warnings.push(skippedNote(unreadable, unreadableExample));
+  if (duplicates) warnings.push(duplicates === 1 ? "We skipped 1 row that appears twice in the file." : `We skipped ${duplicates} rows that appear twice in the file.`);
+  const preambleLines = [...(opts?.preamble ?? []), ...rows.slice(0, headerAt).map((r) => r.join(" "))];
+  // The statement's own currency, from a "Currency: USD" line or an "Amount (USD)" header.
+  const declared = detectCurrency(rows, headerAt, [], opts?.preamble);
   if (!txns.length) warnings.push("We found the columns but no money coming in.");
   txns = focusTaxYear(txns, warnings);
   const kept = outflowsInYear(outflows);
-  const preambleLines = [...(opts?.preamble ?? []), ...rows.slice(0, headerAt).map((r) => r.join(" "))];
   const period = mergePeriods(parsePreamblePeriod(preambleLines), periodOf([...txns, ...kept]));
+  const owner = ownerOf(preambleLines);
+  // Lines marked "$1,200" in a naira file are tagged one by one, so a single dollar line never turns
+  // the whole statement into dollars, and naira lines never get multiplied by a dollar rate.
+  const tagged = txns.filter((t) => t.currency);
+  let currencyInfo: Pick<ParseResult, "currency" | "currencies" | "mixedCurrency"> = {};
+  if (declared && !tagged.some((t) => t.currency !== declared)) {
+    txns = txns.map(withoutCurrency);
+    currencyInfo = { currency: declared, currencies: [declared] };
+  } else if (tagged.length) {
+    if (declared) txns = txns.map((t) => (t.currency ? t : { ...t, currency: declared }));
+    const currencies = [...new Set(txns.map((t) => t.currency).filter((x): x is string => !!x))];
+    const hasNaira = txns.some((t) => !t.currency);
+    const mixed = currencies.length > 1 || hasNaira;
+    if (!mixed) txns = txns.map(withoutCurrency);
+    currencyInfo = { currency: currencies[0], currencies, ...(mixed ? { mixedCurrency: true } : {}) };
+  }
   return {
     txns,
     outflows: kept,
     period,
     skippedDebits,
     warnings,
-    ...(currency ? { currency, currencies: [currency] } : {}),
+    ...(owner ? { owner } : {}),
+    ...currencyInfo,
   };
 }
 

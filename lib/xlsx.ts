@@ -66,6 +66,9 @@ function readZipDirectory(bytes: Uint8Array): Map<string, ZipEntry> {
   return entries;
 }
 
+/** Largest unpacked part of an .xlsx we read (a year of statement lines is a few MB). */
+const MAX_UNZIPPED = 60 * 1024 * 1024;
+
 async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
     throw new ExcelReadError(
@@ -74,7 +77,27 @@ async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
     );
   }
   const stream = new Blob([compressed as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  // A tiny file can unpack to gigabytes (a "zip bomb"): stop well before that.
+  const reader = stream.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_UNZIPPED) {
+      await reader.cancel();
+      throw new ExcelReadError("invalid_xlsx", "This Excel file unpacks to far more than a bank statement. Please save it as CSV and upload again.");
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
 }
 
 async function readZipText(bytes: Uint8Array, entries: Map<string, ZipEntry>, path: string): Promise<string | null> {

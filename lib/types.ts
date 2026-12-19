@@ -76,6 +76,8 @@ export interface ParseResult {
   currencies?: string[];
   /** True when lines mix currencies (e.g. naira + USD, or USD + GBP), so only tagged lines convert. */
   mixedCurrency?: boolean;
+  /** The account holder's name, when the statement prints it above the table. Credits from that name are your own money moving. */
+  owner?: string;
 }
 
 /** Two-letter code of a state or the FCT (see lib/states.ts). */
