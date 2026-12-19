@@ -577,6 +577,10 @@ export default function Receipt({
           <div className="mt-6">
             <TaxBreakdown e={e} details={details} found={found} foundOff={foundOff} t={t} />
           </div>
+          {/* Under The working, whose words it explains; on laptops it also evens out the two columns. */}
+          <div className="mt-6">
+            <Glossary t={t} />
+          </div>
         </div>
 
         <div className="mt-6 space-y-6 lg:mt-0">
@@ -698,7 +702,6 @@ export default function Receipt({
               />
               <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} credits={credits} today={today} t={t} />
               <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
-              <Glossary t={t} />
             </div>
           </section>
           <Reveal as="div" i={2}>
