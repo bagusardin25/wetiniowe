@@ -255,6 +255,7 @@ export default function WetinApp() {
           notIncome: counts.not_income,
           unsure: counts.unsure,
           aiLines,
+          aiOff: !allSample && !aiAllowed(),
           reliefs: foundNow.length,
           preview: [...labelled]
             .sort((a, b) => a.date.localeCompare(b.date))
