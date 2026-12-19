@@ -11,6 +11,7 @@ import { clearSession, savedSessionSnapshot, subscribeSession, type SavedSession
 import type { Details, ParseResult } from "@/lib/types";
 import { LangToggle, useT } from "./i18n";
 import Myths from "./Myths";
+import NarrationTry from "./NarrationTry";
 import { Reveal, stagger } from "./Reveal";
 import StampDemo from "./StampDemo";
 import type { Source } from "./WetinApp";
@@ -22,7 +23,7 @@ function useDaysLeft(): number | null {
   return useSyncExternalStore(noop, () => daysUntilDeadline(), () => null);
 }
 
-function personaParse(p: Persona): ParseResult {
+export function personaParse(p: Persona): ParseResult {
   const dates = p.txns.map((t) => t.date).sort();
   return {
     txns: p.txns,
@@ -118,7 +119,10 @@ export default function Home({
           <a href="#myths" className="hidden rounded-lg px-3 py-2 text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-block">
             {t("Myths")}
           </a>
-          <span className="hidden rounded-full border-2 border-ink/15 bg-receipt px-3 py-1 font-mono text-[0.68rem] uppercase tracking-wider text-ink-2 lg:inline-block">
+          <Link href="/judges" className="hidden rounded-lg px-3 py-2 text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-block">
+            {t("Judges' tour")}
+          </Link>
+          <span className="hidden rounded-full border-2 border-ink/15 bg-receipt px-3 py-1 font-mono text-xs uppercase tracking-wider text-ink-2 lg:inline-block">
             {t("2026 tax · free")}
           </span>
           <LangToggle />
@@ -255,6 +259,8 @@ export default function Home({
       </section>
       </div>
 
+      <NarrationTry />
+
       <section aria-labelledby="how" className="mt-12">
         <Reveal>
           <h2 id="how" className="scroll-mt-6 font-display text-2xl font-bold">
@@ -298,10 +304,15 @@ export default function Home({
           </div>
           <ul className="space-y-2">
             <li className="flex items-center gap-2">
-              <Lock className="size-4" aria-hidden /> {t("Your statement never leaves this browser")}
+              <Lock className="size-4" aria-hidden /> {t("Your statement is read in this browser, never uploaded")}
             </li>
             <li className="flex items-center gap-2">
-              <Sparkles className="size-4" aria-hidden /> {t("AI sees unclear narrations only, names and account numbers removed")}
+              <Sparkles className="size-4" aria-hidden /> {t("AI sees only unclear lines: narration and amount, names and numbers removed. You can switch it off.")}
+            </li>
+            <li>
+              <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/judges">
+                <BadgeCheck className="size-4" aria-hidden /> {t("For judges: the 2-minute tour")}
+              </Link>
             </li>
             <li>
               <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/privacy">

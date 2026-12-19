@@ -97,6 +97,9 @@ export function computeTax(input: TaxInput): TaxResult {
   };
 }
 
+/** National minimum wage under the old law (₦70,000 a month since 2024), below which PITA's minimum tax did not apply. */
+const OLD_LAW_MIN_WAGE_ANNUAL = 840_000;
+
 export interface OldLawTaxResult {
   grossIncome: number;
   cra: number;
@@ -104,6 +107,8 @@ export interface OldLawTaxResult {
   taxableIncome: number;
   totalTax: number;
   effectiveRate: number;
+  /** True when PITA's minimum tax (1% of gross income) was higher than the band tax. */
+  minimumTaxApplied: boolean;
 }
 
 /**
@@ -126,12 +131,16 @@ export function computeOldTax(input: TaxInput): OldLawTaxResult {
   const taxableIncome = Math.max(0, adjustedGross - cra);
 
   let remaining = taxableIncome;
-  let totalTax = 0;
+  let bandTax = 0;
   for (const b of PITA_BANDS) {
     const slice = Math.max(0, Math.min(remaining, b.size));
     remaining -= slice;
-    totalTax += Math.round(slice * b.rate);
+    bandTax += Math.round(slice * b.rate);
   }
+  // PITA's minimum tax: when the bands give less than 1% of gross income, 1% of gross is due
+  // (people on the national minimum wage or less were exempt: ₦70,000 a month, ₦840,000 a year).
+  const minimumTax = gross > OLD_LAW_MIN_WAGE_ANNUAL ? Math.round(gross * 0.01) : 0;
+  const totalTax = Math.max(bandTax, minimumTax);
 
   return {
     grossIncome: gross,
@@ -139,6 +148,7 @@ export function computeOldTax(input: TaxInput): OldLawTaxResult {
     exemptDeductions,
     taxableIncome,
     totalTax,
+    minimumTaxApplied: totalTax > bandTax,
     effectiveRate: gross > 0 ? totalTax / gross : 0,
   };
 }

@@ -18,7 +18,8 @@ export class PdfReadError extends Error {
 
 type PdfJs = typeof import("pdfjs-dist");
 
-const MAX_PAGES = 100;
+/** Pages read from one PDF. A longer statement is read up to here and the rest is named in a warning, never dropped silently. */
+export const MAX_PAGES = 250;
 // Copied from node_modules/pdfjs-dist/build by scripts/copy-pdf-worker.mjs (postinstall).
 const WORKER_SRC = "/pdf.worker.min.mjs";
 
@@ -37,7 +38,7 @@ export function isPdf(bytes: Uint8Array): boolean {
 /** Extract positioned text from every page. Throws PdfReadError for passwords, scans and broken files. */
 export async function readPdfItems(
   data: ArrayBuffer | Uint8Array,
-  opts: { password?: string; pdfjs?: PdfJs } = {},
+  opts: { password?: string; pdfjs?: PdfJs; meta?: { pages: number; read: number } } = {},
 ): Promise<PdfTextItem[]> {
   const pdfjs = opts.pdfjs ?? (await loadPdfJs());
   // pdf.js transfers (detaches) the buffer it is given, so always pass a fresh copy.
@@ -64,6 +65,10 @@ export async function readPdfItems(
   const items: PdfTextItem[] = [];
   try {
     const pages = Math.min(doc.numPages, MAX_PAGES);
+    if (opts.meta) {
+      opts.meta.pages = doc.numPages;
+      opts.meta.read = pages;
+    }
     for (let p = 1; p <= pages; p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
@@ -87,9 +92,16 @@ export async function parseStatementPdf(
   data: ArrayBuffer | Uint8Array,
   opts: { password?: string; pdfjs?: PdfJs } = {},
 ): Promise<ParseResult & { method: "header" | "balance" }> {
-  const items = await readPdfItems(data, opts);
+  const meta = { pages: 0, read: 0 };
+  const items = await readPdfItems(data, { ...opts, meta });
   const { rows, method, preamble } = pdfItemsToRows(items);
   const parsed = parseStatementRows(rows, { preamble });
+  if (meta.pages > meta.read) {
+    parsed.warnings = [
+      `We read the first ${meta.read} of ${meta.pages} pages. Add the rest as a second statement (a shorter period) so nothing is missed.`,
+      ...parsed.warnings,
+    ];
+  }
   if (!parsed.txns.length && !parsed.outflows.length) {
     parsed.warnings = [
       "We opened the PDF but couldn't find a table of dates and credit amounts in it.",

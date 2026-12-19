@@ -361,6 +361,15 @@ summary {
     outline-offset: 2px;
     border-radius: 6px;
   }
+  /* On the dark toast the green ring is too faint (2.8:1): use the highlighter yellow. */
+  .on-ink :focus-visible {
+    outline-color: var(--color-marker);
+  }
+  /* The file picker's input is visually hidden inside its label: ring the label instead. */
+  label:has(> input[type="file"]:focus-visible) {
+    outline: 3px solid var(--color-naira);
+    outline-offset: 3px;
+  }
 }
 
 /* ── Motion grammar ───────────────────────────────────────────────
@@ -384,7 +393,13 @@ summary {
 }
 .word > span {
   display: inline-block;
-  animation: word-up 700ms var(--ease-out-expo) calc(var(--base, 0ms) + var(--i, 0) * 70ms) both;
+  animation: word-up 560ms var(--ease-out-expo) calc(var(--base, 0ms) + var(--i, 0) * 50ms) both;
+}
+/* Phones: the headline is the first thing on screen, so it paints at once; the highlighter still swipes. */
+@media (max-width: 639px) {
+  .word > span {
+    animation: none;
+  }
 }
 /* The header settles in without fading, so the page paints at once. */
 .drop-in {

@@ -109,7 +109,7 @@ export default function ComputationSheet({
           <header className="border-b-2 border-ink pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-[0.7rem] font-bold uppercase tracking-widest text-naira-2">
+                <p className="font-mono text-xs font-bold uppercase tracking-widest text-naira-2">
                   WetinIOwe · {en("Personal income tax computation")}
                 </p>
                 <h1 className="mt-0.5 font-display text-2xl font-extrabold tracking-tight">
@@ -295,7 +295,7 @@ export default function ComputationSheet({
                 {[en("Full name"), en("Signature"), en("Date")].map((label) => (
                   <div key={label}>
                     <dd className="h-6 border-b border-ink/40" />
-                    <dt className="mt-1 font-mono text-[0.68rem] uppercase tracking-wider text-ink-3">{label}</dt>
+                    <dt className="mt-1 font-mono text-xs uppercase tracking-wider text-ink-3">{label}</dt>
                   </div>
                 ))}
               </dl>
@@ -336,7 +336,7 @@ export default function ComputationSheet({
             )}
           </section>
 
-          <footer className="border-t border-dashed border-ink/20 pt-3 text-[0.7rem] text-ink-3">
+          <footer className="border-t border-dashed border-ink/20 pt-3 text-xs text-ink-3">
             <p>
               {en(
                 "Generated client-side by WetinIOwe ({site}). Bands and reliefs follow the Nigeria Tax Act 2025 (Fourth Schedule & s. 30) as summarised by PwC Worldwide Tax Summaries (reviewed 29 May 2026). Every taxable person files a return even with nothing to pay (Nigeria Tax Administration Act 2025, s. 13); filing late costs ₦100,000 for the first month and ₦50,000 for each month after (s. 101). 31 March is the date tax authorities have announced for individual returns. This schedule is a working estimate, not legal or tax advice; verify all figures before submitting to your State IRS.",

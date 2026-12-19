@@ -97,18 +97,28 @@ export function loadSession(): SavedSession | null {
   return null;
 }
 
-export function saveSession(s: Omit<SavedSession, "v" | "savedAt">) {
+/** Save the session. Returns false when the browser refused (storage full or blocked): the app still works, it just won't remember. */
+export function saveSession(s: Omit<SavedSession, "v" | "savedAt">): boolean {
   const { tab, device } = stores();
   const data: SavedSession = { ...s, v: VERSION, savedAt: new Date().toISOString() };
+  let ok = true;
   try {
     const raw = JSON.stringify(data);
     tab?.setItem(SESSION_KEY, raw);
     if (s.remember) device?.setItem(SESSION_KEY, raw);
     else device?.removeItem(SESSION_KEY);
   } catch {
-    // Storage full or blocked (private mode): the app still works, it just won't remember.
+    ok = false;
+    // Don't leave an older, smaller session behind that would restore the wrong statement.
+    try {
+      tab?.removeItem(SESSION_KEY);
+      device?.removeItem(SESSION_KEY);
+    } catch {
+      // Nothing more to do.
+    }
   }
   changed();
+  return ok;
 }
 
 export function clearSession() {

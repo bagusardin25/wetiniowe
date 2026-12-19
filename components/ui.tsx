@@ -65,7 +65,7 @@ export function TopBar({ onBack, step, title }: { onBack: () => void; step?: 1 |
                 aria-hidden
               />
               <span
-                className={`mt-1 block text-[0.7rem] font-semibold ${
+                className={`mt-1 block text-xs font-semibold ${
                   i + 1 === step ? "text-ink" : i < step ? "text-naira" : "text-ink-3"
                 }`}
               >
@@ -105,7 +105,7 @@ export function Stamp({ category, animate = false, delay }: { category: Category
 export function SampleTag({ children }: { children?: ReactNode }) {
   const { t } = useT();
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-soft px-2 py-0.5 font-mono whitespace-nowrap text-[0.68rem] font-semibold uppercase tracking-wide text-amber">
+    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-soft px-2 py-0.5 font-mono whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-amber">
       {children ?? t("Sample data")}
     </span>
   );

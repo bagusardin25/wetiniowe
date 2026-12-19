@@ -28,6 +28,7 @@ export function AnimatedNumber({
   duration = 420,
   delay = 0,
   className = "",
+  finalValue,
 }: {
   value: number;
   format: (n: number) => string;
@@ -35,6 +36,8 @@ export function AnimatedNumber({
   duration?: number;
   delay?: number;
   className?: string;
+  /** What a screen reader hears when `value` is a placeholder until the card scrolls into view. */
+  finalValue?: number;
 }) {
   const reduced = useReducedMotion();
   const [display, setDisplay] = useState(() => (from !== undefined ? from : value));
@@ -79,7 +82,7 @@ export function AnimatedNumber({
   return (
     <span className={`tabular-nums ${className}`}>
       <span aria-hidden>{format(reduced ? value : display)}</span>
-      <span className="sr-only">{format(value)}</span>
+      <span className="sr-only">{format(finalValue ?? value)}</span>
     </span>
   );
 }

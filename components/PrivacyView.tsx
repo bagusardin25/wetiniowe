@@ -10,7 +10,7 @@ const POINTS: [string, string][] = [
   ],
   [
     "What the AI sees",
-    "Only the narrations the rules could not sort, with their amounts. Before they leave your device, account numbers, phone numbers, cards, emails, bank references and people's names are replaced (for example \"TRF FROM [NAME]\"). They pass through our server to Anthropic's Claude API, which suggests a label. Crypto sales are never sent.",
+    "Only the narrations the rules could not sort, with their amounts. Before they leave your device, account numbers, phone numbers, cards, emails, bank references and people's names are replaced (for example \"TRF FROM [NAME]\"). They pass through our server to Anthropic's Claude API, which suggests a label. Crypto sales are never sent. Untick \"Ask AI about lines the rules can't sort\" on the upload screen and nothing is sent at all.",
   ],
   [
     "Nothing goes to tax offices or banks",
@@ -18,7 +18,7 @@ const POINTS: [string, string][] = [
   ],
   [
     "No account, no tracking",
-    "There is no signup and no analytics or advertising tracking. Your sorting is kept in this tab so a refresh doesn't lose it, and on this device only if you tick \"Keep my sorting on this device\". Start over deletes it. Sender choices you mark on your own uploaded files or pasted alerts are remembered on this device so repeat uploads sort faster (tap \"Forget saved rules\" anytime to clear them). Your language choice is remembered on this device.",
+    "There is no signup and no analytics or advertising tracking. Your sorting is kept in this tab so a refresh doesn't lose it, and on this device only if you tick \"Keep my sorting on this device\". Start over deletes it, and the sender choices remembered on this device. Sender choices you mark on your own uploaded files or pasted alerts are remembered on this device so repeat uploads sort faster (tap \"Forget saved rules\" anytime to clear them). Your language choice is remembered on this device.",
   ],
   [
     "Hosting",
@@ -56,7 +56,7 @@ export default function PrivacyView() {
         <a className="underline hover:text-ink" href="https://github.com/bagusardin25/wetiniowe" target="_blank" rel="noreferrer">
           github.com/bagusardin25/wetiniowe
         </a>
-        . {t("Last updated 17 December 2026.")}
+        . {t("Last updated 19 December 2026.")}
       </p>
     </main>
   );

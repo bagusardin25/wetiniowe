@@ -17,6 +17,8 @@ export interface AnalysisSummary {
   unsure: number;
   /** Unclear lines actually sent to AI (excludes crypto sales, which never leave the browser). */
   aiLines: number;
+  /** The user switched the AI off: unclear lines wait for them instead. */
+  aiOff?: boolean;
   reliefs: number;
   preview: { narration: string; amount: number; category: Category }[];
 }
@@ -50,9 +52,11 @@ export default function Analyzing({ summary, onDone, onBack }: { summary: Analys
     { key: "reliefs", label: t("Looking for rent, pension and work costs in money out"), result: t("{n} found", { n: summary.reliefs }) },
     {
       key: "ai",
-      label: summary.aiLines
-        ? t("Sending {n} unclear lines to AI, names and account numbers removed", { n: summary.aiLines })
-        : t("Nothing unclear left for AI"),
+      label: summary.aiOff
+        ? t("AI is off: {n} unclear lines wait for you", { n: summary.aiLines })
+        : summary.aiLines
+          ? t("Sending {n} unclear lines to AI, names and account numbers removed", { n: summary.aiLines })
+          : t("Nothing unclear left for AI"),
       result: null,
     },
   ];
@@ -89,7 +93,7 @@ export default function Analyzing({ summary, onDone, onBack }: { summary: Analys
         {/* Thermal tape: real narrations roll past and get stamped. */}
         <div className="receipt-shadow">
           <div className="receipt px-4 pt-7 pb-7 font-mono text-[0.78rem]">
-            <div className="flex items-center justify-between text-[0.65rem] uppercase tracking-widest text-ink-3">
+            <div className="flex items-center justify-between text-xs uppercase tracking-widest text-ink-3">
               <span>{t("Sorting machine")}</span>
               <span className="tabular-nums">
                 <AnimatedNumber value={summary.lines} from={0} format={fmt} duration={STEP_MS * 2} /> {t("lines")}

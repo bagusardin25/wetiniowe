@@ -39,7 +39,7 @@ describe("matchOwnTransfers", () => {
   });
 
   it("never pairs within one account, outside the date window, or twice with one debit", () => {
-    const same = tagAccount({ txns: [t("c1", "2026-03-02", "X", 5_000)], outflows: [t("d1", "2026-03-01", "Y", 5_000)] }, 0, "OPay");
+    const same = tagAccount({ txns: [t("c1", "2026-03-02", "X", 5_000)], outflows: [t("d1", "2026-03-01", "TRANSFER TO KUDA", 5_000)] }, 0, "OPay");
     const late = tagAccount({ txns: [t("c1", "2026-03-09", "X", 5_000), t("c2", "2026-03-02", "X", 5_000), t("c3", "2026-03-03", "X", 5_000)], outflows: [] }, 1, "Kuda");
     const m = matchOwnTransfers([same, late]);
     expect(m).toHaveLength(1);

@@ -2,6 +2,7 @@
 // money to a bank, then to a wallet. The same naira must be counted once, so a credit
 // that matches a debit from another of your own accounts is "your own money moved".
 
+import { classifyByRules } from "./classify";
 import { naira } from "./money";
 import { shortDate } from "./dates";
 import type { ClassifiedTxn, ParseResult, Txn } from "./types";
@@ -97,26 +98,55 @@ export function dropOverlap(existing: Account[], parsed: Pick<ParseResult, "txns
 
 const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
 
+// Money out that can be a transfer to another of your accounts, and money out that can't
+// (a POS purchase, a bill, a fee): "POS PURCHASE SHOPRITE" never pairs with an invoice paid elsewhere.
+const TRANSFER_OUT = /\b(TRF|TRANSFER|TRSF|NIP|FIP|NEFT|INSTANT|SENT|SEND|TO|WITHDRAW(?:AL)?|WALLET|MOVED?|FUND(?:ING|ED)?|TOP ?UP|OWN|SELF|PAYOUT|USSD|MOB|WEB|INTERBANK|OUTWARD|SWEEP|CONVERSION|CONVERT(?:ED)?)\b/;
+const NOT_TRANSFER_OUT = /\b(POS|PURCHASE|AIRTIME|DATA|BILLS?|DSTV|GOTV|STARTIMES|ELECTRICITY|PREPAID|IKEDC|EKEDC|AEDC|SHOPRITE|FEE|CHARGES?|LEVY|VAT|STAMP DUTY|SMS|MAINTENANCE|SUBSCRIPTION|NETFLIX|SPOTIFY|CARD|WEB PAYMENT|MERCHANT|BETTING|BET9JA|SPORTYBET)\b/;
+// Credits the rules call income for a clear reason (an invoice, a salary, sales) are never "your own money".
+const STRONG_INCOME = new Set(["salary", "client_payment", "sales", "creator_payout"]);
+
+function looksLikeTransferOut(narration: string): boolean {
+  const n = ` ${narration.toUpperCase()} `;
+  return TRANSFER_OUT.test(n) && !NOT_TRANSFER_OUT.test(n);
+}
+
 /**
  * Pair each credit with a debit of the same amount from a different account, sent from
  * one day before to three days before it arrived (transfers can land late on weekends).
- * Each debit pays for one credit at most; the closest date wins.
+ * Each debit pays for one credit at most; the closest date wins. The debit must read like
+ * a transfer, and a credit the rules call income for a clear reason is left alone.
+ * Debits are bucketed by naira amount, so 20,000 lines on each side stay quick.
  */
 export function matchOwnTransfers(accounts: Account[]): OwnTransfer[] {
   if (accounts.length < 2) return [];
   const used = new Set<string>();
   const matches: OwnTransfer[] = [];
-  const outs = accounts.flatMap((a) => a.outflows.filter((o) => o.date).map((o) => ({ o, account: a.label })));
+  const buckets = new Map<number, { o: Txn; account: string }[]>();
+  for (const a of accounts) {
+    for (const o of a.outflows) {
+      if (!o.date || !looksLikeTransferOut(o.narration)) continue;
+      const k = Math.round(o.amount);
+      const list = buckets.get(k);
+      if (list) list.push({ o, account: a.label });
+      else buckets.set(k, [{ o, account: a.label }]);
+    }
+  }
+  if (!buckets.size) return [];
   const ins = accounts
     .flatMap((a) => a.txns.filter((t) => t.date).map((t) => ({ t, account: a.label })))
     .sort((x, y) => x.t.date.localeCompare(y.t.date));
   for (const { t, account } of ins) {
+    const k = Math.round(t.amount);
+    if (!buckets.has(k - 1) && !buckets.has(k) && !buckets.has(k + 1)) continue;
+    if (STRONG_INCOME.has(classifyByRules(t).reason)) continue;
     let best: { o: Txn; account: string; gap: number } | null = null;
-    for (const { o, account: from } of outs) {
-      if (from === account || used.has(o.id) || Math.abs(o.amount - t.amount) > 1) continue;
-      const gap = dayNumber(t.date) - dayNumber(o.date);
-      if (gap < -1 || gap > 3) continue;
-      if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { o, account: from, gap };
+    for (const key of [k - 1, k, k + 1]) {
+      for (const { o, account: from } of buckets.get(key) ?? []) {
+        if (from === account || used.has(o.id) || Math.abs(o.amount - t.amount) > 1) continue;
+        const gap = dayNumber(t.date) - dayNumber(o.date);
+        if (gap < -1 || gap > 3) continue;
+        if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { o, account: from, gap };
+      }
     }
     if (!best) continue;
     used.add(best.o.id);

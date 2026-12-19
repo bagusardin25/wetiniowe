@@ -78,8 +78,8 @@ export function parseClassifyRequest(body: unknown): { items: ClassifyItem[]; la
     if (typeof narration !== "string") return { error: "Each item needs a narration." };
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) return { error: "Each item needs a positive amount." };
     seen.add(id);
-    // Redact again on the server: never trust the browser to have done it.
-    items.push({ id, narration: redactNarration(narration).slice(0, MAX_NARRATION), amount: Math.round(amount) });
+    // Redact again on the server: never trust the browser to have done it. Cut first, so a huge string never reaches the patterns.
+    items.push({ id, narration: redactNarration(narration.slice(0, 500)).slice(0, MAX_NARRATION), amount: Math.round(amount) });
   }
   return { items, lang };
 }
@@ -129,12 +129,18 @@ export function dedupeClassifyItems(items: ClassifyItem[]): {
   };
 }
 
-/** Reject cross-site browser requests in production while allowing same-origin and local CLI evals. */
+/**
+ * In production, only this site's own pages may ask: a browser marks those requests
+ * "Sec-Fetch-Site: same-origin" (or, in older browsers, sends a matching Origin). A script
+ * or curl call with neither is refused, so the endpoint can't be used as a free Claude proxy.
+ * Local runs (CLI evals) are always allowed.
+ */
 export function isAllowedOrigin(request: Request, isProd = process.env.NODE_ENV === "production"): boolean {
   if (!isProd) return true;
   const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "same-site" && fetchSite !== "none") return false;
+  if (fetchSite && fetchSite !== "same-origin") return false;
   const origin = request.headers.get("origin");
+  if (!fetchSite && !origin) return false;
   if (origin) {
     const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
     try {
@@ -149,6 +155,30 @@ export function isAllowedOrigin(request: Request, isProd = process.env.NODE_ENV 
 const UNSURE_FALLBACK = "We couldn't tell from the narration alone. Was this for work, or personal?";
 
 /**
+ * The explanation is built from text the sender of the money wrote, so it may carry
+ * "verify at example.com" or a phone number. Links, emails and numbers never reach the screen.
+ */
+export function cleanExplanation(text: string): string {
+  return text
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "a link")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "an email")
+    .replace(/\b[\w-]+\.(?:com|ng|net|org|io|co|xyz|app|link|me|info|biz)(?:\/\S*)?\b/gi, "a link")
+    .replace(/\+?\d[\d\s-]{8,}\d/g, "a number")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+/**
+ * Room for the answer. The model reasons before it writes (about 110–120 output tokens a
+ * line in the 19 Dec evals), so leave plenty: a cut-off answer loses every line in the batch.
+ * Never more than 4,096, the cap the endpoint always had.
+ */
+export function maxTokensFor(lines: number): number {
+  return Math.min(4096, 1500 + lines * 150);
+}
+
+/**
  * Keep only results for ids we sent, clamp confidence, trim explanations, and
  * fill any id the model skipped with an "unsure" result.
  */
@@ -160,7 +190,7 @@ export function sanitizeResults(items: ClassifyItem[], output: ModelOutput | nul
       if (!r) return { id, category: "unsure", reason: "unknown", confidence: 0.3, explanation: UNSURE_FALLBACK };
       const category = r.category;
       const reason = category === "unsure" ? "unknown" : r.reason;
-      const explanation = r.explanation.replace(/\s+/g, " ").trim().slice(0, 200) || UNSURE_FALLBACK;
+      const explanation = cleanExplanation(r.explanation) || UNSURE_FALLBACK;
       const confidence = Math.min(1, Math.max(0, Number.isFinite(r.confidence) ? r.confidence : 0.5));
       return { id, category, reason, confidence, explanation };
     }),
@@ -173,8 +203,10 @@ export function createRateLimiter(limit: number, windowMs: number) {
   return (key: string, now = Date.now()): boolean => {
     const h = hits.get(key);
     if (!h || now > h.reset) {
+      // Drop only windows that have ended; clearing everything would let a burst of new IPs reset every counter.
+      if (hits.size > 5000) for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+      if (hits.size > 20_000) return false;
       hits.set(key, { count: 1, reset: now + windowMs });
-      if (hits.size > 5000) hits.clear();
       return true;
     }
     h.count++;

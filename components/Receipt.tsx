@@ -69,7 +69,7 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
           {who === "you" ? t("Would have cost you") : t("Would have cost {who}", { who })}{" "}
           {/* nowrap: a naira figure never splits, so the highlight cannot leave a stub at a line end */}
           <span className="marker marker-draw whitespace-nowrap" style={delayStyle(340)}>
-            <AnimatedNumber value={inView || reduced ? cost : 0} from={0} format={naira} duration={680} delay={200} />
+            <AnimatedNumber value={inView || reduced ? cost : 0} finalValue={cost} from={0} format={naira} duration={680} delay={200} />
           </span>
         </h2>
       ) : (
@@ -89,7 +89,7 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
           <div className="flex justify-between gap-3">
             <dt>{t("What the law actually counts")}</dt>
             <dd className="font-mono font-bold text-naira">
-              <AnimatedNumber value={inView || reduced ? realTax : mythTax} from={mythTax} format={naira} duration={760} delay={160} />
+              <AnimatedNumber value={inView || reduced ? realTax : mythTax} finalValue={realTax} from={mythTax} format={naira} duration={760} delay={160} />
             </dd>
           </div>
           <div className="mt-1 h-3 overflow-hidden rounded-full bg-paper-2">
@@ -102,6 +102,38 @@ function MythCost({ mythTax, realTax, cost, who, t }: { mythTax: number; realTax
       </dl>
       <p className="mt-3 text-xs text-ink-3">{t("Same reliefs on both sides. The only difference is sorting income from money that just moved.")}</p>
     </section>
+  );
+}
+
+/** Every tax word on this page, in one line each. */
+const GLOSSARY: [string, string][] = [
+  ["Relief", "An amount taken off your income before tax is worked out, like 20% of rent you paid (up to ₦500,000)."],
+  ["Band", "A slice of taxable income taxed at one rate. The first ₦800,000 is taxed at 0%, the next slice at 15%, and so on."],
+  ["Effective rate", "Your total tax divided by your income: the share of everything you earned that goes to tax."],
+  ["Year of assessment", "The year your income is taxed for. Income earned in 2026 is filed by 31 March 2027."],
+  ["PAYE", "Pay As You Earn: tax your employer takes from your salary before paying you."],
+  ["WHT", "Withholding tax: tax a client took off before paying you, shown on a credit note."],
+  ["RSA", "Retirement Savings Account: your pension account with a pension fund administrator (PFA)."],
+  ["NHF", "National Housing Fund: 2.5% of salary some employers deduct for housing loans."],
+  ["NHIS", "National Health Insurance: health insurance premiums you paid."],
+  ["NTA 2025", "Nigeria Tax Act 2025: the law that sets personal income tax from 1 January 2026."],
+  ["PITA", "Personal Income Tax Act: the old law, used for income up to the end of 2025."],
+  ["CRA", "Consolidated Relief Allowance: the old law's main relief, ₦200,000 or 1% of income plus 20%. It ended in 2026."],
+];
+
+function Glossary({ t }: { t: T }) {
+  return (
+    <details className="rounded-2xl border-2 border-ink/10 bg-receipt p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">{t("What the tax words mean")}</summary>
+      <dl className="mt-3 space-y-2">
+        {GLOSSARY.map(([term, meaning]) => (
+          <div key={term}>
+            <dt className="inline font-mono font-bold">{term}: </dt>
+            <dd className="inline text-ink-2">{t(meaning)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -147,14 +179,15 @@ function LawCompare({
         <div className="min-w-0 rounded-xl border border-ink/10 bg-paper/60 p-3">
           <dt className="text-xs font-semibold text-ink-3">{t("Old law (to 2025)")}</dt>
           <dd className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">{naira(oldLaw.totalTax)}</dd>
-          <dd className="mt-0.5 text-[0.7rem] text-ink-3">
+          <dd className="mt-0.5 text-xs text-ink-3">
             {t("Effective {rate}", { rate: percent(oldLaw.effectiveRate) })} · {t("CRA {amount}", { amount: nairaShort(oldLaw.cra) })}
+            {oldLaw.minimumTaxApplied && <> · {t("1% minimum tax")}</>}
           </dd>
         </div>
         <div className={`min-w-0 rounded-xl border-2 p-3 ${saves ? "border-naira/40 bg-naira-soft/50" : more ? "border-amber/40 bg-amber-soft/50" : "border-ink/15 bg-paper/60"}`}>
           <dt className={`text-xs font-semibold ${saves ? "text-naira-2" : more ? "text-amber" : "text-ink-3"}`}>{t("2026 law (NTA 2025)")}</dt>
           <dd className={`mt-1 font-mono text-base font-bold tabular-nums sm:text-lg ${saves ? "text-naira-2" : ""}`}>{naira(realTax)}</dd>
-          <dd className="mt-0.5 text-[0.7rem] text-ink-3">
+          <dd className="mt-0.5 text-xs text-ink-3">
             {t("Effective {rate}", { rate: percent(realRate) })} · {t("First ₦800k at 0%")}
           </dd>
         </div>
@@ -373,8 +406,8 @@ export default function Receipt({
         className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-receipt px-4 py-3 text-left shadow-[0_4px_0_0_var(--color-ink)] lg:mb-6 lg:px-6 lg:py-4"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[0.68rem] tracking-wide whitespace-nowrap text-ink-3 uppercase sm:text-xs sm:tracking-widest">
-            {credits > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+          <span className="block font-mono text-xs leading-snug tracking-wide text-ink-3 uppercase sm:tracking-widest sm:whitespace-nowrap">
+            {credits > 0 ? t("Estimated left to pay for {year}", { year: TAX_YEAR }) : t("Estimated tax for {year}", { year: TAX_YEAR })}
           </span>
           <span className="block font-display text-2xl font-extrabold tabular-nums lg:text-3xl">{naira(e.toPay)}</span>
         </span>
@@ -473,7 +506,7 @@ export default function Receipt({
                   </div>
                 )}
                 <p className="text-xs uppercase tracking-widest">
-                  {credits > 0 ? t("Left to pay for {year}", { year: TAX_YEAR }) : t("Total tax for {year}", { year: TAX_YEAR })}
+                  {credits > 0 ? t("Estimated left to pay for {year}", { year: TAX_YEAR }) : t("Estimated tax for {year}", { year: TAX_YEAR })}
                 </p>
                 <p className="mt-1 font-display text-5xl font-extrabold tracking-tight">
                   <span className="marker marker-draw" style={delayStyle(480)}>
@@ -528,7 +561,7 @@ export default function Receipt({
                     <Check className="size-4" strokeWidth={3} /> {t("Sorted")}
                   </span>
                 </span>
-                <p className="mt-2 text-center text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Estimate · not tax advice")}</p>
+                <p className="mt-3 text-center text-sm font-semibold text-ink-2">{t("Estimate · not tax advice")}</p>
               </div>
             </article>
           </div>
@@ -543,6 +576,10 @@ export default function Receipt({
           {/* The working behind the number, right under the receipt: judges and users see why, not just what. */}
           <div className="mt-6">
             <TaxBreakdown e={e} details={details} found={found} foundOff={foundOff} t={t} />
+          </div>
+          {/* Under The working, whose words it explains; on laptops it also evens out the two columns. */}
+          <div className="mt-6">
+            <Glossary t={t} />
           </div>
         </div>
 
