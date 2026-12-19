@@ -16,13 +16,15 @@ import type { AiStatus, Source } from "./WetinApp";
 import { AnimatedNumber } from "./motion";
 import { Button, SampleTag, Stamp, TopBar } from "./ui";
 
-type Filter = "all" | Category;
+type Filter = "all" | Category | "ai";
+/** Rows shown at first, and added per "Show more": a 20,000-line statement must not render 20,000 cards. */
+const PAGE = 60;
 type Toast = { text: string; similarIds: string[]; category: Category; applied: boolean };
 
 const CATEGORY_WORD: Record<Category, string> = { income: "income", not_income: "not income", unsure: "unsure" };
 // A plain confirmation goes quickly; one that offers "Apply to N similar" stays long enough to use.
-const TOAST_MS = 4000;
-const TOAST_OFFER_MS = 8000;
+const TOAST_MS = 6000;
+const TOAST_OFFER_MS = 10000;
 
 /**
  * Row order: lines that still need an answer first, then the ones the rules couldn't
@@ -168,6 +170,8 @@ export default function SortView({
   onForgetRules,
   onAddAccount,
   onNext,
+  saveFailed = false,
+  onAskAi,
 }: {
   txns: ClassifiedTxn[];
   source: Source | null;
@@ -184,6 +188,8 @@ export default function SortView({
   onForgetRules?: () => void;
   onAddAccount: () => void;
   onNext: () => void;
+  saveFailed?: boolean;
+  onAskAi?: () => void;
 }) {
   const { t: tr } = useT();
   const multi = accounts.length > 1;
@@ -192,6 +198,7 @@ export default function SortView({
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [shown, setShown] = useState(PAGE);
   const by = useMemo(() => sortedBy(txns), [txns]);
   // Phones: swap the big summary for a one-line strip once it has scrolled off the top.
   const summaryRef = useRef<HTMLElement>(null);
@@ -217,7 +224,7 @@ export default function SortView({
   // Lock row & sender order while the user is tapping (even when AI finishes or a group is answered),
   // appending any newly added statements at the end so nothing ever jumps under the user's thumb.
   const [rank, setRank] = useState<Map<string, number>>(() => rankOf(txns));
-  const [groupRank, setGroupRank] = useState<Map<string, number>>(() => new Map(groupBySender(txns).map((g, i) => [g.key, i])));
+  const [groupRank, setGroupRank] = useState<Map<string, number>>(() => new Map(rawGroups.map((g, i) => [g.key, i])));
   if (txns.some((x) => !rank.has(x.id))) {
     const next = new Map(rank);
     let max = next.size;
@@ -248,7 +255,9 @@ export default function SortView({
         ? txns
         : filter === "unsure"
           ? txns.filter((x) => x.category === "unsure" || kept.has(x.id))
-          : txns.filter((x) => x.category === filter);
+          : filter === "ai"
+            ? txns.filter((x) => x.source === "ai" || kept.has(x.id))
+            : txns.filter((x) => x.category === filter);
     return [...list].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
   }, [txns, filter, rank, kept]);
 
@@ -256,6 +265,8 @@ export default function SortView({
   const [holdToast, setHoldToast] = useState(false);
   useEffect(() => {
     if (!toast || holdToast) return;
+    // Laptops: the toast sits under Next and waits for you. Phones: it floats over the list, so it leaves on its own.
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
     const offer = !toast.applied && toast.similarIds.length > 0;
     const id = setTimeout(() => setToast(null), offer ? TOAST_OFFER_MS : TOAST_MS);
     return () => clearTimeout(id);
@@ -299,7 +310,10 @@ export default function SortView({
     ["unsure", tr("Ask me"), t.counts.unsure],
     ["income", tr("Income"), t.counts.income],
     ["not_income", tr("Not income"), t.counts.not_income],
+    // The AI's picks in one place, to check them quickly.
+    ...(by.ai > 0 ? ([["ai", tr("AI picks"), by.ai]] as [Filter, string, number][]) : []),
   ];
+  const visible = rows.slice(0, shown);
 
   const toastCard = toast && (
         <div
@@ -308,7 +322,7 @@ export default function SortView({
           onPointerLeave={() => setHoldToast(false)}
           onFocus={() => setHoldToast(true)}
           onBlur={() => setHoldToast(false)}
-          className="animate-rise pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-2 rounded-2xl bg-ink p-3 text-sm text-receipt shadow-[0_12px_32px_rgb(22_19_15/0.28)]"
+          className="on-ink animate-rise pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-2 rounded-2xl bg-ink p-3 text-sm text-receipt shadow-[0_12px_32px_rgb(22_19_15/0.28)]"
         >
           <p className="min-w-[10rem] flex-1">{toast.text}</p>
           {!toast.applied && toast.similarIds.length > 0 && (
@@ -422,7 +436,7 @@ export default function SortView({
         <div className="min-w-0">
           {/* Mobile: the full summary sits at the top; once it scrolls away a one-line strip takes its place. */}
           <section ref={summaryRef} className="pt-2 lg:hidden">
-            <Summary t={t} live tr={tr} />
+            <Summary t={t} tr={tr} />
           </section>
           <div className="sticky top-0 z-10 -mx-4 h-0 sm:-mx-6 lg:hidden">
             {pinned && (
@@ -483,6 +497,25 @@ export default function SortView({
               {tr("AI suggestions are unavailable right now. Please answer the \"Ask me\" lines yourself.")}
             </p>
           )}
+          {ai === "off" && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper-2 px-3 py-2 text-sm text-ink-2 lg:mt-0">
+              <span className="flex items-start gap-2">
+                <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {tr("AI is off: nothing was sent. The \"Ask me\" lines wait for you.")}
+              </span>
+              {onAskAi && t.counts.unsure > 0 && (
+                <button type="button" onClick={onAskAi} className="min-h-10 cursor-pointer rounded-lg px-2 font-semibold text-naira-2 underline underline-offset-2">
+                  {tr("Ask AI about {n} unclear lines", { n: t.counts.unsure })}
+                </button>
+              )}
+            </div>
+          )}
+          {saveFailed && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-soft px-3 py-2 text-sm text-amber lg:mt-2">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {tr("This statement is too big for the browser to keep through a refresh. Finish in this tab before you close it.")}
+            </p>
+          )}
           {ai !== "loading" && (
             <p className="mt-3 flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-ink-2 lg:mt-2">
               <Sparkles className="size-3.5 shrink-0 text-naira" aria-hidden />
@@ -496,7 +529,7 @@ export default function SortView({
           ))}
 
           <div className="mt-4 flex scroll-mt-44 flex-wrap items-center justify-between gap-2">
-            <div role="tablist" aria-label="Group the list" className="inline-flex rounded-xl bg-paper-2 p-1">
+            <div role="group" aria-label={tr("Group the list")} className="inline-flex rounded-xl bg-paper-2 p-1">
               {(
                 [
                   ["lines", tr("Each line"), Rows3],
@@ -505,9 +538,8 @@ export default function SortView({
               ).map(([key, label, Icon]) => (
                 <button
                   key={key}
-                  role="tab"
                   type="button"
-                  aria-selected={view === key}
+                  aria-pressed={view === key}
                   onClick={() => setView(key)}
                   className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${
                     view === key ? "bg-receipt shadow-sm" : "text-ink-2 hover:text-ink"
@@ -523,19 +555,19 @@ export default function SortView({
 
           {view === "lines" ? (
             <>
-              <div role="tablist" aria-label="Filter inflows" className="mt-3 flex flex-wrap gap-1.5">
+              <div role="group" aria-label={tr("Filter inflows")} className="mt-3 flex flex-wrap gap-1.5">
                 {chips.map(([key, label, count]) => (
                   <button
                     key={key}
-                    role="tab"
                     type="button"
-                    aria-selected={filter === key}
+                    aria-pressed={filter === key}
                     onClick={() => {
                       setFilter(key);
                       setKept(new Set());
+                      setShown(PAGE);
                     }}
                     className={`min-h-10 shrink-0 cursor-pointer rounded-full border-2 px-3 text-sm font-semibold transition-colors ${
-                      filter === key ? "border-ink bg-ink text-receipt" : "border-ink/20 bg-receipt text-ink hover:border-ink"
+                      filter === key ? "border-ink bg-ink text-receipt" : "border-ink/50 bg-receipt text-ink hover:border-ink"
                     }`}
                   >
                     {label} <span className="font-mono">{count}</span>
@@ -551,14 +583,14 @@ export default function SortView({
                     {filter === "unsure" ? tr("All sorted. Nothing left to confirm.") : tr("Nothing here.")}
                   </li>
                 )}
-                {rows.map((x, idx) => {
+                {visible.map((x, idx) => {
                   const cascade = intro && idx < 14;
                   const expanded = open === x.id || x.category === "unsure" || kept.has(x.id);
-                  const checking = ai === "loading" && x.category === "unsure" && x.source !== "user";
+                  const checking = ai === "loading" && x.category === "unsure" && x.source !== "user" && idx < 20;
                   return (
                     <li
                       key={x.id}
-                      className={`enter rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"} ${checking ? "ai-scan" : ""} ${
+                      className={`${idx < 20 ? "enter" : ""} rounded-2xl border-2 bg-receipt ${x.category === "unsure" ? "border-amber/50" : "border-transparent"} ${checking ? "ai-scan" : ""} ${
                         idx > 20 ? "[contain-intrinsic-size:auto_84px] [content-visibility:auto]" : ""
                       }`}
                       style={{ "--i": Math.min(idx, 14), "--step": "45ms", "--base": "80ms" } as CSSProperties}
@@ -570,10 +602,17 @@ export default function SortView({
                         className="flex w-full cursor-pointer items-start gap-3 p-3 text-left"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block font-mono text-[0.7rem] uppercase tracking-wide text-ink-3">
+                          <span className="block font-mono text-xs uppercase tracking-wide text-ink-3">
                             {shortDate(x.date)}
                             {multi && x.account ? ` · ${x.account}` : ""} ·{" "}
                             {x.source === "user" && x.reason === "unknown" ? tr("Your call") : reasonLabel(x.reason, tr)}
+                            {/* Visible without opening the line: the AI made this call, not a rule. */}
+                            {x.source === "ai" && (
+                              <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-paper-2 px-1.5 align-[1px] text-ink-2 normal-case">
+                                <Sparkles className="size-3" aria-hidden />
+                                AI
+                              </span>
+                            )}
                           </span>
                           <span className="mt-0.5 line-clamp-2 block font-mono text-sm break-words">{x.narration}</span>
                         </span>
@@ -594,13 +633,13 @@ export default function SortView({
                         <div className="border-t-2 border-dashed border-line px-3 pt-2 pb-3">
                           <p className="mb-2 text-sm text-ink-2">
                             {checking && (
-                              <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-amber">
+                              <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 font-mono text-xs font-semibold uppercase text-amber">
                                 <LoaderCircle className="size-3 animate-spin" aria-hidden />
                                 {tr("AI checking")}
                               </span>
                             )}
                             {x.source === "ai" && (
-                              <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-ink-2">
+                              <span className="mr-1.5 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 font-mono text-xs font-semibold uppercase text-ink-2">
                                 <Sparkles className="size-3" aria-hidden />
                                 {tr("AI suggestion")}
                                 {USE_MOCK ? " · demo" : ""}
@@ -616,15 +655,24 @@ export default function SortView({
                   );
                 })}
               </ul>
+              {rows.length > shown && (
+                <button
+                  type="button"
+                  onClick={() => setShown((n) => n + PAGE * 4)}
+                  className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border-2 border-ink/20 bg-receipt text-sm font-semibold hover:border-ink"
+                >
+                  {tr("Show more ({n} of {total})", { n: shown, total: rows.length })}
+                </button>
+              )}
             </>
           ) : (
             <ul className="mt-3 space-y-2">
-              {groups.map((g, gi) => {
+              {groups.slice(0, shown).map((g, gi) => {
                 const expanded = open === g.key;
                 return (
                   <li
                     key={g.key}
-                    className={`enter rounded-2xl border-2 bg-receipt ${g.category === "unsure" ? "border-amber/50" : "border-transparent"}`}
+                    className={`${gi < 20 ? "enter" : ""} rounded-2xl border-2 bg-receipt ${g.category === "unsure" ? "border-amber/50" : "border-transparent"}`}
                     style={{ "--i": Math.min(gi, 12), "--step": "45ms" } as CSSProperties}
                   >
                     <div className="flex items-start gap-3 p-3">
@@ -672,6 +720,17 @@ export default function SortView({
                   </li>
                 );
               })}
+              {groups.length > shown && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setShown((n) => n + PAGE * 4)}
+                    className="min-h-11 w-full cursor-pointer rounded-xl border-2 border-ink/20 bg-receipt text-sm font-semibold hover:border-ink"
+                  >
+                    {tr("Show more ({n} of {total})", { n: shown, total: groups.length })}
+                  </button>
+                </li>
+              )}
             </ul>
           )}
 
@@ -684,7 +743,7 @@ export default function SortView({
 
         {/* Desktop: summary and next step stay beside the list. */}
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:space-y-4">
-          <Summary t={t} live tr={tr} />
+          <Summary t={t} tr={tr} />
           <p className="text-sm text-ink-2">
             {tr(
               "Only money you earned is income. Family support, money moved between your own accounts, refunds, loans and ajo payouts are not.",
@@ -692,8 +751,8 @@ export default function SortView({
           </p>
           {addAccount}
           {footer}
-          {/* Laid over the summary at the top of the sticky sidebar: always on screen, never moves Next. */}
-          <div role="status" aria-live="polite" className="absolute inset-x-0 top-0 z-20">
+          {/* Under Next, never over the figures. It stays until you act on it or dismiss it, so Undo can't run away. */}
+          <div role="status" aria-live="polite">
             {toastCard}
           </div>
         </aside>

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { accountLabel, applyOwnTransfers, dropOverlap, matchOwnTransfers, sameStatement, tagAccount, type Account, type OwnTransfer } from "@/lib/accounts";
+import { aiAllowed, setAiAllowed } from "@/lib/ai-pref";
 import { suggestLabels } from "@/lib/api";
-import { classifyAll } from "@/lib/classify";
+import { applyOwnerNames, classifyAll } from "@/lib/classify";
 import { DEFAULT_DETAILS } from "@/lib/defaults";
 import { periodOf } from "@/lib/parse";
 import { estimatePaye, salaryLines } from "@/lib/paye";
@@ -27,7 +28,8 @@ export type Step = "home" | "add" | "sort" | "details" | "receipt";
 export type Source = { kind: "sample"; persona: Persona } | { kind: "file"; name: string; sample?: boolean } | { kind: "paste" };
 const FOREIGN_PAY = /\b(GREY|PAYONEER|DEEL|REMOTE\.?COM|WISE|RAENEST|GEEGPAY|CLEVA|LEMFI|OYSTER|RIVERMATE|USD|GBP|EUR)\b/;
 
-export type AiStatus = "idle" | "loading" | "done" | "error";
+/** "off": the user switched AI off, so unclear lines wait for them. */
+export type AiStatus = "idle" | "loading" | "done" | "error" | "off";
 export type Loaded = { parsed: ParseResult; src: Source };
 
 interface LoadedAccount extends Account {
@@ -87,6 +89,8 @@ export default function WetinApp() {
   const [savedRuleCount, setSavedRuleCount] = useState(0);
   // Pasted alerts survive going back from the next screen.
   const [pasteText, setPasteText] = useState("");
+  // The browser refused to keep the session (a very large statement): say so instead of failing quietly.
+  const [saveFailed, setSaveFailed] = useState(false);
   const runId = useRef(0);
 
   const source = accounts[0]?.source ?? null;
@@ -131,20 +135,25 @@ export default function WetinApp() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Survive a refresh in this tab; keep it on the device only when asked.
+  // Survive a refresh in this tab; keep it on the device only when asked. Saved once typing pauses,
+  // not on every key, so a large statement never stalls the form.
   useEffect(() => {
     if (!txns.length) return;
-    saveSession({
-      sources: accounts.map((a) => toSaved(a.source)),
-      accounts: accounts.map(({ label, txns: t, outflows }) => ({ label, txns: t, outflows })),
-      txns,
-      period,
-      warnings,
-      details,
-      foundOff,
-      remember,
-      step: furthest,
-    });
+    const id = setTimeout(() => {
+      const ok = saveSession({
+        sources: accounts.map((a) => toSaved(a.source)),
+        accounts: accounts.map(({ label, txns: t, outflows }) => ({ label, txns: t, outflows })),
+        txns,
+        period,
+        warnings,
+        details,
+        foundOff,
+        remember,
+        step: furthest,
+      });
+      setSaveFailed(!ok);
+    }, 400);
+    return () => clearTimeout(id);
   }, [accounts, txns, period, warnings, details, foundOff, remember, furthest]);
 
   const go = useCallback((next: Step) => {
@@ -166,9 +175,9 @@ export default function WetinApp() {
       return;
     }
     setAi("loading");
-    try {
-      const { results } = await suggestLabels(unclear, currentLang());
-      if (id !== runId.current) return;
+    // Each batch is applied the moment it lands, so answers already received survive a later failure.
+    const apply = (results: { id: string; category: Category; reason: ClassifiedTxn["reason"]; confidence: number; explanation: string }[]) => {
+      if (id !== runId.current || !results.length) return;
       const byId = new Map(results.map((r) => [r.id, r]));
       setTxns((prev) =>
         prev.map((t) => {
@@ -181,7 +190,10 @@ export default function WetinApp() {
           return { ...t, category: r.category, reason, confidence: r.confidence, explanation: r.explanation, source: "ai" };
         }),
       );
-      setAi("done");
+    };
+    try {
+      const { failed } = await suggestLabels(unclear, currentLang(), apply);
+      if (id === runId.current) setAi(failed ? "error" : "done");
     } catch {
       if (id === runId.current) setAi("error");
     }
@@ -211,7 +223,9 @@ export default function WetinApp() {
       const known = new Map((mode === "first" ? [] : txns).map((t) => [t.id, t]));
       const added = next.slice(base.length).flatMap((a) => a.txns);
       const matches = matchOwnTransfers(next);
-      const baseLabelled = applyOwnTransfers([...known.values(), ...classifyAll(added)], matches);
+      // Money sent from the account holder's own name (printed above the statement's table) is their own money moving.
+      const owners = loads.map((l) => l.parsed.owner).filter((o): o is string => !!o);
+      const baseLabelled = applyOwnTransfers([...known.values(), ...applyOwnerNames(classifyAll(added), owners)], matches);
       const allSample = next.every((a) => isSampleSrc(a.source));
       const storedRules = allSample ? {} : loadSenderRules();
       const ruled = allSample ? { txns: baseLabelled, applied: 0 } : applySenderRules(baseLabelled, storedRules);
@@ -272,10 +286,16 @@ export default function WetinApp() {
         const seen = new Set(found.map((g) => g.key));
         const off = [...foundOff, ...defaultOff(foundNow).filter((k) => !seen.has(k))];
         setFoundOff(off);
-        setDetails((d) => applyFound(d, foundNow, (k) => !off.includes(k)));
+        // A relief you typed yourself stays as you typed it; only fields still holding the found amount follow the new statement.
+        setDetails((d) => syncFoundOnProjection(d, found, foundNow, off));
       }
       go("sort");
-      void askAi(labelled);
+      // Fictional samples always use the AI; for your own statement it is your choice.
+      if (allSample || aiAllowed()) void askAi(labelled);
+      else {
+        runId.current++;
+        setAi("off");
+      }
       return null;
     },
     [accounts, txns, details.projectToFullYear, found, foundOff, go, askAi],
@@ -379,6 +399,10 @@ export default function WetinApp() {
   const startOver = useCallback(() => {
     runId.current++;
     clearSession();
+    // "Delete everything" includes the sender choices remembered on this device.
+    clearSenderRules();
+    setSavedRuleCount(0);
+    setRememberedApplied(0);
     setAccounts([]);
     setTxns([]);
     setOwnTransfers([]);
@@ -448,6 +472,11 @@ export default function WetinApp() {
           onRelabel={relabel}
           onUndo={undo}
           onForgetRules={forgetSenderRules}
+          saveFailed={saveFailed}
+          onAskAi={() => {
+            setAiAllowed(true);
+            void askAi(txns);
+          }}
           onAddAccount={() => {
             setAddMode("another");
             go("add");
