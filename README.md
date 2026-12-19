@@ -6,7 +6,7 @@
 
 **Your inflow no be your income.** Upload a Nigerian bank statement and see which money the Nigeria Tax Act 2025 actually counts as income, what you owe for 2026, and how to file by 31 March 2027.
 
-[Live demo](https://wetiniowe.vercel.app) · [**For judges: the 2-minute tour**](https://wetiniowe.vercel.app/judges) · [Video ≤ 2:00 on X](#) (not yet) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
+[Live demo](https://wetiniowe.vercel.app) · [**For judges: the 2-minute tour**](https://wetiniowe.vercel.app/judges) · [**Demo video (1:34) on X**](https://x.com/ArdinPrayoga/status/2134328847491592356) · [Privacy](https://wetiniowe.vercel.app/privacy) · Built for [Zura Hack: Beta Edition](https://www.zura.com.ng/hackathon/beta-edition) — Fintech and payments track
 
 <p align="center">
   <img src="docs/screenshots/desktop-home.png" alt="WetinIOwe landing page: 'Your inflow no be your income.' with a stamped example statement and three sample people to try" width="100%">

@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 };
 
 const REPO = "https://github.com/bagusardin25/wetiniowe";
+const VIDEO = "https://x.com/ArdinPrayoga/status/2134328847491592356";
 
 const TOUR: { time: string; title: string; href?: string; cta?: string; body: string }[] = [
   {
@@ -76,6 +77,7 @@ const CRITERIA: { name: string; points: string[] }[] = [
     name: "Pitch",
     points: [
       "One line: your inflow no be your income.",
+      "A 1:34 demo video on X, recorded live on this site.",
       "The README walks through the problem, the solution and what's next, with screenshots.",
     ],
   },
@@ -104,6 +106,9 @@ export default function JudgesPage() {
         in the browser, sorts what came in into income, not income and &quot;ask me&quot;, and prints a 2026 tax estimate with the steps to file by 31
         March 2027.
       </p>
+      <a href={VIDEO} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-10 items-center rounded-xl border-2 border-ink px-4 text-sm font-semibold hover:bg-paper-2">
+        Watch the 1:34 demo on X →
+      </a>
 
       <section aria-labelledby="tour" className="mt-8">
         <h2 id="tour" className="font-display text-xl font-bold">
