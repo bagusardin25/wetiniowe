@@ -41,7 +41,7 @@ export const PIDGIN: Record<string, string> = {
   "Already added:": "You don add:",
   "You already added this statement.": "You don add this statement before.",
   "Reading…": "E dey read…",
-  "Choose your statement (.pdf, .xlsx or .csv)": "Pick your statement (.pdf, .xlsx or .csv)",
+  "Choose or drop your statement": "Pick or drop your statement",
   "How do I get my statement?": "How I go take get my statement?",
   "A second, smaller sample for Tolu (not the one on the home page): a GTBank-style PDF + Kuda-style CSV. See the money moved between them matched, and rent, pension and work costs found.":
     "Another Tolu sample, smaller (no be the one for home page): GTBank-style PDF + Kuda-style CSV. See as the money wey move between them match, and as rent, pension and work costs show.",
@@ -228,6 +228,7 @@ export const PIDGIN: Record<string, string> = {
     "From your payslips. We go add am back to your income, then remove am from wetin you still owe.",
   "Already taken as PAYE": "Dem don take am as PAYE",
   "Left to pay for {year}": "Wetin remain to pay for {year}",
+  "Estimated left to pay for {year}": "Wetin remain to pay for {year} (estimate)",
   "Set aside": "Keep aside",
   "{n} months to 31 Mar": "{n} months remain till 31 Mar",
   "The deadline has passed: pay it as soon as you can.": "Deadline don pass: pay am as soon as you fit.",
@@ -300,8 +301,9 @@ export const PIDGIN: Record<string, string> = {
   "Delete your saved sorting?": "Make we delete your saved sorting?",
   Delete: "Delete am",
   "Keep it": "Leave am",
-  "Your statement never leaves this browser": "Your statement no dey comot this browser",
-  "AI sees unclear narrations only, names and account numbers removed": "AI dey see only narration wey no clear, without names and account numbers",
+  "Your statement is read in this browser, never uploaded": "We dey read your statement for this browser, we no dey upload am",
+  "AI sees only unclear lines: narration and amount, names and numbers removed. You can switch it off.":
+    "AI dey see only the lines wey no clear: narration and amount, without names and numbers. You fit off am.",
   "Privacy: what happens to your statement": "Privacy: wetin dey happen to your statement",
   "Myth or fact?": "Wetin be true?",
   Myth: "Lie",
@@ -435,7 +437,7 @@ export const PIDGIN: Record<string, string> = {
   "Projected to 12 months (×{x})": "Stretch to 12 months (×{x})",
   "Tax for {year}": "Tax for {year}",
   "Withholding tax credit": "Withholding tax credit",
-  "Total tax for {year}": "Total tax for {year}",
+  "Estimated tax for {year}": "Tax wey we estimate for {year}",
   "Effective rate {rate}": "Effective rate {rate}",
   "/month": "/month",
   "Your inflow no be your income: only": "Your inflow no be your income: na only",
@@ -655,4 +657,53 @@ export const PIDGIN: Record<string, string> = {
   "{n} sender choices remembered on this device for future uploads.":
     "We remember {n} sender choices for this device for next uploads.",
   "Forget saved rules": "Forget saved rules",
+
+  // Added 19 Dec: tester fixes
+  "AI picks": "AI choices",
+  "AI is off: nothing was sent. The \"Ask me\" lines wait for you.": "AI dey off: we no send anything. The \"Ask me\" lines dey wait for you.",
+  "Ask AI about {n} unclear lines": "Ask AI about the {n} lines wey no clear",
+  "This statement is too big for the browser to keep through a refresh. Finish in this tab before you close it.":
+    "This statement too big for browser to keep if you refresh. Finish am for this tab before you close am.",
+  "Group the list": "Arrange the list",
+  "Filter inflows": "Filter wetin enter",
+  "Show more ({n} of {total})": "Show more ({n} of {total})",
+  "Type a number, like 650,000 or 650k. We kept {amount}.": "Type number, like 650,000 or 650k. We keep {amount}.",
+  "1% minimum tax": "1% minimum tax",
+  "What the tax words mean": "Wetin the tax words mean",
+  "An amount taken off your income before tax is worked out, like 20% of rent you paid (up to ₦500,000).":
+    "Money wey dem remove from your income before dem calculate tax, like 20% of the rent wey you pay (up to ₦500,000).",
+  "A slice of taxable income taxed at one rate. The first ₦800,000 is taxed at 0%, the next slice at 15%, and so on.":
+    "One part of your taxable income wey get one rate. The first ₦800,000 na 0%, the next part na 15%, and so on.",
+  "Your total tax divided by your income: the share of everything you earned that goes to tax.":
+    "Your total tax divide by your income: how much of everything wey you earn dey go to tax.",
+  "The year your income is taxed for. Income earned in 2026 is filed by 31 March 2027.":
+    "The year wey dem dey tax your income for. Income wey you earn for 2026, you go file am before 31 March 2027.",
+  "Pay As You Earn: tax your employer takes from your salary before paying you.": "Pay As You Earn: tax wey your employer remove from your salary before dem pay you.",
+  "Withholding tax: tax a client took off before paying you, shown on a credit note.": "Withholding tax: tax wey client remove before dem pay you, e dey for credit note.",
+  "Retirement Savings Account: your pension account with a pension fund administrator (PFA).": "Retirement Savings Account: your pension account with pension fund administrator (PFA).",
+  "National Housing Fund: 2.5% of salary some employers deduct for housing loans.": "National Housing Fund: 2.5% of salary wey some employers dey remove for housing loan.",
+  "National Health Insurance: health insurance premiums you paid.": "National Health Insurance: health insurance wey you pay for.",
+  "Nigeria Tax Act 2025: the law that sets personal income tax from 1 January 2026.": "Nigeria Tax Act 2025: the law wey set personal income tax from 1 January 2026.",
+  "Personal Income Tax Act: the old law, used for income up to the end of 2025.": "Personal Income Tax Act: the old law, for income until end of 2025.",
+  "Consolidated Relief Allowance: the old law's main relief, ₦200,000 or 1% of income plus 20%. It ended in 2026.":
+    "Consolidated Relief Allowance: the old law main relief, ₦200,000 or 1% of income plus 20%. E don end for 2026.",
+  "That file is over 15 MB, too big for a bank statement. Export a shorter period, or one file per few months.":
+    "That file pass 15 MB, e too big for bank statement. Export shorter period, or one file for every few months.",
+  "Ask AI about lines the rules can't sort": "Ask AI about lines wey the rules no fit sort",
+  "Sends only those lines' narration and amount, with names, phone and account numbers removed. Untick it and nothing leaves this browser.":
+    "E go send only the narration and amount of those lines, without names, phone and account numbers. Untick am and nothing go comot this browser.",
+  "Says \"gift\" or \"support\". A real gift from family or friends isn't income, but a \"gift\" from a client or fan for your work is. Who sent it?":
+    "E talk \"gift\" or \"support\". Real gift from family or friends no be income, but \"gift\" from client or fan for your work na income. Who send am?",
+  "Came through a money-transfer app. That can be pay from a client abroad or money from family. Which was it?":
+    "E come through money-transfer app. E fit be payment from client abroad or money from family. Which one?",
+  "Sent from {name}, the name on this statement, so it's your own money moving between accounts.":
+    "Na {name} send am, the name wey dey this statement, so na your own money wey dey move between your accounts.",
+  "We skipped 1 line we couldn't read, like \"{example}\".": "We skip 1 line wey we no fit read, like \"{example}\".",
+  "We skipped {n} lines we couldn't read, like \"{example}\".": "We skip {n} lines wey we no fit read, like \"{example}\".",
+  "We skipped 1 line we couldn't read.": "We skip 1 line wey we no fit read.",
+  "We skipped {n} lines we couldn't read.": "We skip {n} lines wey we no fit read.",
+  "We skipped 1 row that appears twice in the file.": "We skip 1 row wey appear two times for the file.",
+  "We skipped {n} rows that appear twice in the file.": "We skip {n} rows wey appear two times for the file.",
+  "We read the first {read} of {pages} pages. Add the rest as a second statement (a shorter period) so nothing is missed.":
+    "We read the first {read} of {pages} pages. Add the rest as second statement (shorter period) so nothing go miss.",
 };

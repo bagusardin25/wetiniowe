@@ -70,7 +70,7 @@ export default function WhatIf({
         aria-valuetext={naira(extra)}
         className="mt-2 h-11 w-full cursor-pointer accent-naira"
       />
-      <div className="flex justify-between font-mono text-[0.7rem] text-ink-3">
+      <div className="flex justify-between font-mono text-xs text-ink-3">
         <span>₦0</span>
         <span>{nairaShort(max)}</span>
       </div>

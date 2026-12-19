@@ -89,7 +89,7 @@ export default function Analyzing({ summary, onDone, onBack }: { summary: Analys
         {/* Thermal tape: real narrations roll past and get stamped. */}
         <div className="receipt-shadow">
           <div className="receipt px-4 pt-7 pb-7 font-mono text-[0.78rem]">
-            <div className="flex items-center justify-between text-[0.65rem] uppercase tracking-widest text-ink-3">
+            <div className="flex items-center justify-between text-xs uppercase tracking-widest text-ink-3">
               <span>{t("Sorting machine")}</span>
               <span className="tabular-nums">
                 <AnimatedNumber value={summary.lines} from={0} format={fmt} duration={STEP_MS * 2} /> {t("lines")}

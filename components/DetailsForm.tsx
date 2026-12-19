@@ -3,7 +3,7 @@
 import { ArrowRight, BriefcaseBusiness, Info, ScanSearch, TriangleAlert } from "lucide-react";
 import { useId, useState, type CSSProperties } from "react";
 import { shortDate } from "@/lib/dates";
-import { naira, parseTypedAmount } from "@/lib/money";
+import { naira, parseTypedAmount, readTypedAmount } from "@/lib/money";
 import { foundValue, RELIEF_FIELD_LABEL, type FoundGroup, type ReliefField } from "@/lib/reliefs";
 import { STATES } from "@/lib/states";
 import { computeTax, rentForOneYear, rentRelief, rentYearsOf } from "@/lib/tax";
@@ -78,7 +78,7 @@ function FoundReliefs({ found, off, onToggle, t, rentYears }: { found: FoundGrou
                         />
                         <span className="min-w-0 flex-1">
                           {g.likely && (
-                            <span className="mb-0.5 inline-block rounded-full bg-amber-soft px-2 py-0.5 font-mono text-[0.65rem] font-semibold uppercase text-amber">
+                            <span className="mb-0.5 inline-block rounded-full bg-amber-soft px-2 py-0.5 font-mono text-xs font-semibold uppercase text-amber">
                               {t("Looks like rent — is it?")}
                             </span>
                           )}
@@ -120,7 +120,10 @@ function MoneyField({
   filled?: boolean;
 }) {
   const id = useId();
+  const { t } = useT();
   const [text, setText] = useState(value ? value.toLocaleString("en-NG") : "");
+  // Text we can't read keeps the last good figure and says so, instead of quietly becoming ₦0.
+  const [bad, setBad] = useState(false);
   const [flash, setFlash] = useState(filled && value > 0 ? 1 : 0);
   // Follow changes made elsewhere (a found relief ticked on or off) without fighting the typing.
   const [shown, setShown] = useState(value);
@@ -136,7 +139,7 @@ function MoneyField({
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>
-      <div className="relative mt-1.5 flex items-center rounded-xl border-2 border-ink/20 bg-receipt focus-within:border-naira">
+      <div className={`relative mt-1.5 flex items-center rounded-xl border-2 bg-receipt focus-within:border-naira ${bad ? "border-stamp" : "border-ink/50"}`}>
         {flash > 0 && <span key={flash} className="fill-flash pointer-events-none absolute inset-0 rounded-[10px]" aria-hidden />}
         <span className="pl-4 font-mono text-ink-3" aria-hidden>
           ₦
@@ -149,14 +152,25 @@ function MoneyField({
           placeholder="0"
           onChange={(e) => {
             setText(e.target.value);
-            onChange(parseTypedAmount(e.target.value));
+            const n = readTypedAmount(e.target.value);
+            setBad(n == null);
+            if (n != null) onChange(n);
           }}
-          onBlur={() => setText(value ? value.toLocaleString("en-NG") : "")}
-          aria-describedby={hint ? `${id}-hint` : undefined}
+          onBlur={() => {
+            setText(value ? value.toLocaleString("en-NG") : "");
+            setBad(false);
+          }}
+          aria-invalid={bad || undefined}
+          aria-describedby={[bad ? `${id}-err` : "", hint ? `${id}-hint` : ""].filter(Boolean).join(" ") || undefined}
           className="min-h-12 w-full bg-transparent px-2 font-mono text-lg focus:outline-none"
         />
         <span className="pr-4 text-sm whitespace-nowrap text-ink-3">{suffix}</span>
       </div>
+      {bad && (
+        <p id={`${id}-err`} role="alert" className="mt-1.5 text-sm font-semibold text-stamp">
+          {t("Type a number, like 650,000 or 650k. We kept {amount}.", { amount: naira(value) })}
+        </p>
+      )}
       {hint && (
         <p id={`${id}-hint`} className="mt-1.5 text-sm text-ink-3">
           {hint}
@@ -219,7 +233,7 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
             aria-pressed={answer === key}
             onClick={() => pick(key)}
             className={`min-h-11 cursor-pointer rounded-xl border-2 px-2 text-sm font-semibold transition-colors ${
-              answer === key ? "border-ink bg-ink text-receipt" : "border-ink/20 hover:border-ink"
+              answer === key ? "border-ink bg-ink text-receipt" : "border-ink/50 hover:border-ink"
             }`}
           >
             {label}
@@ -252,7 +266,7 @@ function PayeQuestion({ salary, details, onChange, t }: { salary: Salary; detail
                 value={gross}
                 onChange={(e) => setGross(e.target.value)}
                 placeholder="₦"
-                className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-ink/20 bg-receipt px-3 font-mono focus:border-naira focus:outline-none"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-ink/50 bg-receipt px-3 font-mono focus:border-naira focus:outline-none"
               />
               <Button
                 variant="secondary"
@@ -353,7 +367,7 @@ export default function DetailsForm({
           id={stateId}
           value={details.state}
           onChange={(e) => onChange({ ...details, state: e.target.value as Details["state"], stateConfirmed: true })}
-          className="mt-2 min-h-12 w-full cursor-pointer rounded-xl border-2 border-ink/20 bg-receipt px-3 font-semibold focus:border-naira focus:outline-none"
+          className="mt-2 min-h-12 w-full cursor-pointer rounded-xl border-2 border-ink/50 bg-receipt px-3 font-semibold focus:border-naira focus:outline-none"
         >
           {STATES.map((s) => (
             <option key={s.code} value={s.code}>
@@ -387,7 +401,7 @@ export default function DetailsForm({
               aria-pressed={rentYearsOf(details.rentYears) === n}
               onClick={() => onChange({ ...details, rentYears: n })}
               className={`min-h-10 cursor-pointer rounded-lg border-2 px-3 font-semibold transition-colors ${
-                rentYearsOf(details.rentYears) === n ? "border-naira bg-naira text-white" : "border-ink/20 bg-receipt text-ink-2 hover:border-naira"
+                rentYearsOf(details.rentYears) === n ? "border-naira bg-naira text-white" : "border-ink/50 bg-receipt text-ink-2 hover:border-naira"
               }`}
             >
               {n === 1 ? t("1 year") : t("{n} years", { n })}

@@ -118,7 +118,7 @@ export default function Home({
           <a href="#myths" className="hidden rounded-lg px-3 py-2 text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-block">
             {t("Myths")}
           </a>
-          <span className="hidden rounded-full border-2 border-ink/15 bg-receipt px-3 py-1 font-mono text-[0.68rem] uppercase tracking-wider text-ink-2 lg:inline-block">
+          <span className="hidden rounded-full border-2 border-ink/15 bg-receipt px-3 py-1 font-mono text-xs uppercase tracking-wider text-ink-2 lg:inline-block">
             {t("2026 tax · free")}
           </span>
           <LangToggle />
@@ -298,10 +298,10 @@ export default function Home({
           </div>
           <ul className="space-y-2">
             <li className="flex items-center gap-2">
-              <Lock className="size-4" aria-hidden /> {t("Your statement never leaves this browser")}
+              <Lock className="size-4" aria-hidden /> {t("Your statement is read in this browser, never uploaded")}
             </li>
             <li className="flex items-center gap-2">
-              <Sparkles className="size-4" aria-hidden /> {t("AI sees unclear narrations only, names and account numbers removed")}
+              <Sparkles className="size-4" aria-hidden /> {t("AI sees only unclear lines: narration and amount, names and numbers removed. You can switch it off.")}
             </li>
             <li>
               <Link className="inline-flex items-center gap-2 underline hover:text-ink" href="/privacy">

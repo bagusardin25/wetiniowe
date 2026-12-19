@@ -69,7 +69,7 @@ export default function StampDemo() {
   return (
     <figure ref={rootRef} className="receipt-shadow lg:rotate-[-1.5deg]" aria-label="Example: six inflows stamped as income, not income or ask me">
       <div className="receipt px-5 pt-8 pb-8 font-mono text-[0.8rem] sm:px-6">
-        <div className="flex items-center justify-between text-[0.68rem] uppercase tracking-widest text-ink-3">
+        <div className="flex items-center justify-between text-xs uppercase tracking-widest text-ink-3">
           <span>{t("Example statement")}</span>
           {finished && !reduced ? (
             <button
@@ -137,11 +137,11 @@ export default function StampDemo() {
         <hr className="dashed-rule my-3" />
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Came in")}</p>
+            <p className="text-xs uppercase tracking-widest text-ink-3">{t("Came in")}</p>
             <p className="text-lg font-bold tabular-nums">{naira(inflow)}</p>
           </div>
           <div className="text-right">
-            <p className="text-[0.68rem] uppercase tracking-widest text-ink-3">{t("Counts as income")}</p>
+            <p className="text-xs uppercase tracking-widest text-ink-3">{t("Counts as income")}</p>
             <p className="text-lg font-bold text-naira">
               <span
                 className={finished ? "marker marker-draw" : ""}
