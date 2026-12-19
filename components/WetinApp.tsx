@@ -311,16 +311,23 @@ export default function WetinApp() {
   );
 
   // /?demo=tolu, /?demo=chidi, /?demo=amaka: open that fictional sample at once (read before the address is cleaned).
+  // &step=details or &step=receipt jumps straight there, for the judges' tour.
   const demoId = useRef<string | null>(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("demo"));
+  const demoStep = useRef<string | null>(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("step"));
   useEffect(() => {
     const persona = demoId.current ? getPersona(demoId.current) : null;
     if (!persona) return;
     const id = setTimeout(() => {
       demoId.current = null;
       loadStatement(personaParse(persona), { kind: "sample", persona }, persona.details);
+      const jump = demoStep.current;
+      if (jump === "details" || jump === "receipt") {
+        setAnalysis(null);
+        go(jump);
+      }
     }, 0);
     return () => clearTimeout(id);
-  }, [loadStatement]);
+  }, [loadStatement, go]);
 
   const restore = useCallback(
     (s: SavedSession) => {

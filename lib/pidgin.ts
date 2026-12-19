@@ -708,6 +708,8 @@ export const PIDGIN: Record<string, string> = {
     "We read the first {read} of {pages} pages. Add the rest as second statement (shorter period) so nothing go miss.",
   "AI is off: {n} unclear lines wait for you": "AI dey off: {n} lines wey no clear dey wait for you",
   "Judges' tour": "Judges' tour",
+  "Mentions family and work together. Family can pay you for a job too, and calling pay \"upkeep\" doesn't change what it is. Which was it?":
+    "E mention family and work together. Family fit pay you for job too, and to call payment \"upkeep\" no change wetin e be. Which one?",
   "Try to fool the sorter": "Try deceive the sorter",
   "Type any narration from a bank alert. The same rules the app uses stamp it as you type.": "Type any narration from bank alert. The same rules wey the app dey use go stamp am as you dey type.",
   "Bank narration": "Bank narration",

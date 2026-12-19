@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import NarrationTry from "@/components/NarrationTry";
 
 export const metadata: Metadata = {
   title: "For judges · WetinIOwe",
@@ -19,24 +20,28 @@ const TOUR: { time: string; title: string; href?: string; cta?: string; body: st
   {
     time: "0:30",
     title: "Sort what came in",
+    href: "/?demo=tolu",
+    cta: "Open the sort",
     body: "Tap an amber \"Ask me\" line and answer it. Switch to \"By sender\" to stamp a whole sender at once. The \"AI picks\" filter shows every line the AI decided, each with its reason.",
   },
   {
     time: "0:50",
     title: "Rent and reliefs, found for you",
+    href: "/?demo=tolu&step=details",
+    cta: "Jump to reliefs",
     body: "The ₦650,000 rent to Adewale Properties was found in the money that went out, so the 20% rent relief (₦130,000) is already filled in. Untick anything that isn't yours.",
   },
   {
     time: "1:10",
     title: "The receipt, answer first",
+    href: "/?demo=tolu&step=receipt",
+    cta: "Jump to the receipt",
     body: "₦1,713,840 estimated tax for 2026, due by 31 March 2027. Below it, \"The working\" shows every step from ₦15.4m in to the tax, each relief with the statement line it came from and the section of the Act. Taxing every naira that came in would have cost Tolu ₦851,250 more; the old law (PITA) ₦107,216 more.",
   },
   {
     time: "1:40",
     title: "Try to break it",
-    href: "/#try-line",
-    cta: "Type a narration",
-    body: "Type any narration into \"Try to fool the sorter\" and watch it stamp live, with exactly what the AI would see. Or use \"Use my own statement\" with a fictional bank PDF (the GTBank one is locked: password 2026). Switch to Pidgin at the top right.",
+    body: "Type any narration into the box below (it is also on the home page) and watch it stamp live, with exactly what the AI would see. Or use \"Use my own statement\" with a fictional bank PDF (the GTBank one is locked: password 2026). Switch to Pidgin at the top right.",
   },
 ];
 
@@ -56,7 +61,7 @@ const CRITERIA: { name: string; points: string[] }[] = [
       "Real parsers in the browser: PDF (with passwords), Excel, CSV and pasted SMS alerts; 14 statement layouts and 12 alert formats under test.",
       "Real tax engine: NTA 2025 bands and reliefs, PAYE and WHT credits, crypto gains, the old law for comparison.",
       "Real AI: Claude Haiku 5.5 behind /api/classify, only for lines the rules can't decide.",
-      "902 automated tests run by one command, npm run verify (lint, types, tests, production build).",
+      "913 automated tests run by one command, npm run verify (lint, types, tests, production build).",
     ],
   },
   {
@@ -122,6 +127,8 @@ export default function JudgesPage() {
           ))}
         </ol>
       </section>
+
+      <NarrationTry />
 
       <section aria-labelledby="criteria" className="mt-10">
         <h2 id="criteria" className="font-display text-xl font-bold">

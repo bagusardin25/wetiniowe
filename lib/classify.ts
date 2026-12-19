@@ -16,6 +16,11 @@ const FAMILY_ANY = /\b(UPKEEP|POCKET MONEY|FEEDING|SCHOOL FEES|MUM|MUMMY|MOMMY|M
 // Banks and wallets someone can move their own money from ("FROM MY GTBANK", "FROM MY OWN PALMPAY").
 const OWN_BANKS =
   "OPAY|KUDA|GT ?BANK|GTB|GTCO|GUARANTY|ACCESS|ZENITH|MONIEPOINT|PALMPAY|UBA|FIRST ?BANK|FBN|WEMA|ALAT|FCMB|STERLING|FIDELITY|STANBIC|UNION|ECOBANK|POLARIS|KEYSTONE|JAIZ|PROVIDUS|CARBON|VFD|PAGA|FAIRMONEY|RENMONEY|GREY|PAYONEER|CHIPPER|LEMFI|WISE|DOM(?:ICILIARY)?|SAVINGS|WALLET|ACCOUNT|ACCT";
+// Words that say the money paid for work or goods. With a family word beside them
+// ("UPKEEP FROM MY CLIENT", "TRF FROM MUMMY FOR LOGO DESIGN JOB") the line goes to the user:
+// family can pay you for a job, and calling a client's payment "upkeep" doesn't change it.
+const WORK_CUE =
+  /\b(CLIENTS?|CUSTOMERS?|INVOICE|INV|JOB|GIG|WORK DONE|SERVICES? RENDERED|LOGO|DESIGNS?|FLYERS?|WEB ?SITE|BRANDING|THUMBNAILS?|PHOTO ?SHOOT|SHOOT|VIDEO|EDIT(?:ING)?|CONSULT\w*|COMMISSION|MILESTONE|RETAINER|PROJECT|ORDERS?|SALES?|SOLD|GOODS|MAKEUP|CATERING|DELIVERY)\b/;
 const WORK_SUPPORT = /\b(IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|DEV(?:ELOPMENT)?|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT\b/;
 
 // Order matters: the first match wins.
@@ -93,7 +98,7 @@ const RULES: Rule[] = [
   {
     reason: "client_payment",
     category: "income",
-    test: /\b(INVOICE|INV\b|INV-|PAYMENT FOR|PYMT|PMT FOR|BEING PAYMENT|FEES? FOR|MILESTONE|RETAINER|PROJECT|DESIGNS?|DEV(ELOPMENT)?|CONSULT(ING|ANCY)?|COMMISSION|DEPOSIT FOR|WEB ?SITE|BRANDING|THUMBNAILS?|FLYERS?|GRAPHICS?|PHOTO ?SHOOT|SHOOT|VIDEO ?(?:EDIT(?:ING)?|SHOOT|PRODUCTION)|EDITING|COPY ?WRITING|VOICE ?OVER|TRANSLATION|TRANSCRIPTION|UI ?\/? ?UX|ANIMATION|PITCH ?DECK|SOCIAL MEDIA|SERVICES? RENDERED|WORK DONE|TUTORING|LESSONS?|(?:IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT)\b/,
+    test: /\b(INVOICE|INV\b|INV-|PAYMENT FOR|PYMT|PMT FOR|BEING PAYMENT|FEES? FOR|MILESTONE|RETAINER|PROJECT|DESIGNS?|DEV(ELOPMENT)?|CONSULT(ING|ANCY)?|COMMISSION|DEPOSIT FOR|WEB ?SITE|BRANDING|THUMBNAILS?|FLYERS?|GRAPHICS?|PHOTO ?SHOOT|SHOOT|VIDEO ?(?:EDIT(?:ING)?|SHOOT|PRODUCTION)|EDITING|COPY ?WRITING|VOICE ?OVER|TRANSLATION|TRANSCRIPTION|UI ?\/? ?UX|ANIMATION|PITCH ?DECK|SOCIAL MEDIA|SERVICES? RENDERED|WORK DONE|OWO ISE|EGO ORU|KUDIN AIKI|TUTORING|LESSONS?|(?:IT|TECH(?:NICAL)?|CUSTOMER|CLIENT|WEB(?:SITE)?|APP|SERVER|CLOUD|SYSTEM|ADMIN|OPS|MARKETING|CREATIVE|SOFTWARE|PRODUCT|HELPDESK)\s+SUPPORT)\b/,
     // "PAYMENT FOR SCHOOL FEES" or "FEES FOR HOSPITAL" from family is support, unless from a registered business.
     not: PERSONAL_FAMILY,
     explanation: "Narration says this paid for work, so it counts as income.",
@@ -178,6 +183,16 @@ export function classifyByRules(t: Txn): ClassifiedTxn {
 
   for (const r of RULES) {
     if (r.test.test(n) && !(r.not && r.not.test(n))) {
+      if (r.reason === "family_support" && WORK_CUE.test(n)) {
+        return {
+          ...t,
+          category: "unsure",
+          reason: "unknown",
+          confidence: 0.4,
+          source: "rule",
+          explanation: "Mentions family and work together. Family can pay you for a job too, and calling pay \"upkeep\" doesn't change what it is. Which was it?",
+        };
+      }
       return { ...t, category: r.category, reason: r.reason, confidence: 0.9, source: "rule", explanation: r.explanation };
     }
   }

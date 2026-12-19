@@ -22,6 +22,7 @@ function short(x: number): string {
 export function nairaShort(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? "−" : "";
+  if (a >= 999_500_000_000) return `${sign}₦${short(a / 1_000_000_000_000)}tn`;
   if (a >= 999_500_000) return `${sign}₦${short(a / 1_000_000_000)}bn`;
   if (a >= 999_500) return `${sign}₦${short(a / 1_000_000)}m`;
   if (a >= 999.5) return `${sign}₦${Math.round(a / 1_000)}k`;

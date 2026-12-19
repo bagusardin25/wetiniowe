@@ -17,6 +17,7 @@ const EXAMPLES = [
   "TRF FROM MY KUDA TO GTB",
   "TRF FROM BLESSING OKAFOR",
   "THANKS FOR THE FLYER",
+  "UPKEEP FROM MY CLIENT",
 ];
 
 type AiAnswer = { category: Category; explanation: string } | "error";

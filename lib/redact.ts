@@ -41,7 +41,9 @@ export function maskNames(narration: string): string {
   // "TRF FROM IBRAHIM MUSA - UPKEEP", "TRF FROM BOLA / GRAPHICS", "TRF FROM GIFT OKORO":
   // run BEFORE the "/" split so a purpose after "/" ("/ GRAPHICS") is never mistaken for a sender.
   // "FROM: KEMI ADEYEMI" names the sender the same way as "FROM KEMI ADEYEMI".
-  const maskAfter = (m: string, kw: string, sp: string, run: string) => {
+  const maskAfter = (m: string, kw: string, sp0: string, tags: string | undefined, run: string) => {
+    // "FROM [acct] [phone] ADEBAYO OGUNLESI": numbers already hidden still leave the name after them.
+    const sp = sp0 + (tags ?? "");
     const words = run.trim().split(/\s+/);
     // "FROM UNCLE MIKE": keep the relationship, mask the name after it.
     let lead = 0;
@@ -53,9 +55,9 @@ export function maskNames(narration: string): string {
     const rest = words.slice(n).join(" ");
     return `${kw}${sp}${before ? `${before} ` : ""}[NAME]${rest ? ` ${rest}` : ""}${/\s$/.test(run) ? " " : ""}`;
   };
-  out = out.replace(/\b(FROM|TO|BY|FRM)(\s*:\s*|\s+)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
+  out = out.replace(/\b(FROM|TO|BY|FRM)(\s*:\s*|\s+)((?:\[(?:acct|phone|email|card|ref|address)\]\s*)*)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
   // "Transfer Ngozi Chukwu": a name straight after the transfer word (not "TRF FROM …", handled above).
-  out = out.replace(/\b(TRANSFER|TRF|TRSF)(\s*:\s*|\s+)(?!(?:FROM|TO|BY|FRM|FOR|OF)\b)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
+  out = out.replace(/\b(TRANSFER|TRF|TRSF)(\s*:\s*|\s+)((?:\[(?:acct|phone|email|card|ref|address)\]\s*)*)(?!(?:FROM|TO|BY|FRM|FOR|OF)\b)((?:[A-Za-z][A-Za-z'.]*\s*){1,4})/gi, maskAfter);
 
   // "NIP/GTB/KEMI ADEYEMI/API INTEGRATION": codes and banks first, then the sender.
   // Skip if a sender was already masked above (via " — " or "FROM ..."), so "/ GRAPHICS" stays intact.

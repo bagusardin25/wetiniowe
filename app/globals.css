@@ -393,7 +393,13 @@ summary {
 }
 .word > span {
   display: inline-block;
-  animation: word-up 700ms var(--ease-out-expo) calc(var(--base, 0ms) + var(--i, 0) * 70ms) both;
+  animation: word-up 560ms var(--ease-out-expo) calc(var(--base, 0ms) + var(--i, 0) * 50ms) both;
+}
+/* Phones: the headline is the first thing on screen, so it paints at once; the highlighter still swipes. */
+@media (max-width: 639px) {
+  .word > span {
+    animation: none;
+  }
 }
 /* The header settles in without fading, so the page paints at once. */
 .drop-in {

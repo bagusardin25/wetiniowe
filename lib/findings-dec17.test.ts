@@ -4,7 +4,7 @@ import { matchOwnTransfers, tagAccount } from "./accounts";
 import { applyOwnerNames, classifyAll, classifyByRules, groupBySender } from "./classify";
 import { cleanExplanation, isAllowedOrigin, maxTokensFor, parseClassifyRequest } from "./classify-ai";
 import { nairaShort, parseAmount, readTypedAmount } from "./money";
-import { dateOrderOf, ownerOf, parseDate, parseStatementCSV, periodOf } from "./parse";
+import { dateOrderOf, ownerOf, parseAlerts, parseDate, parseStatementCSV, periodOf } from "./parse";
 import { redactNarration } from "./redact";
 import { computeOldTax } from "./tax";
 import type { Txn } from "./types";
@@ -257,5 +257,44 @@ describe("low: old law minimum tax", () => {
   it("never charges it at or below the minimum wage", () => {
     const r = computeOldTax({ grossIncome: 800_000, annualRent: 0, pensionAnnual: 0, nhfAnnual: 0, nhisAnnual: 0, lifeInsuranceAnnual: 0, mortgageInterestAnnual: 0, businessExpensesAnnual: 0 });
     expect(r.minimumTaxApplied).toBe(false);
+  });
+});
+
+describe("fresh review, 19 Dec", () => {
+  it.each(["UPKEEP FROM MY CLIENT", "TRF FROM MUMMY FOR LOGO DESIGN JOB"])("family words never hide pay for work: %s → Ask me", (n) => {
+    expect(cat(n)).toBe("unsure");
+  });
+
+  it("plain family support stays not income", () => {
+    expect(cat("TRF FROM MUMMY UPKEEP")).toBe("not_income");
+    expect(cat("PAYMENT FOR SCHOOL FEES")).toBe("not_income");
+  });
+
+  it("reads Yoruba, Igbo and Hausa for 'money for work'", () => {
+    expect(cat("OWO ISE FROM BOLA")).toBe("income");
+    expect(redactNarration("OWO ISE FROM BOLA")).toBe("OWO ISE FROM [NAME]");
+  });
+
+  it("masks a name that comes after numbers already hidden", () => {
+    const out = redactNarration("TRF FROM 0123456789 08031234567 john@doe.com ADEBAYO OGUNLESI");
+    expect(out).not.toMatch(/ADEBAYO|OGUNLESI|0123456789|john/);
+  });
+
+  it("keeps a balance out of an alert's narration", () => {
+    const p = parseAlerts("Zenith: Acct:10******22 CR Amt:350,000.00 Des:NIP/ADA/LOGO DESIGN Date:12-Mar-2026 Avl Bal NGN1,350,000.00");
+    expect(p.txns[0].narration).toBe("NIP/ADA/LOGO DESIGN");
+  });
+
+  it("never reads a signed amount as money in, but keeps 'Credit Alert - NGN…'", () => {
+    expect(parseAlerts("Acct:01**89 Amt:N-5,000 Desc:TRF FROM KEMI Date:03-Mar-2026").txns).toHaveLength(0);
+    expect(parseAlerts("You received -₦5,000 from KEMI on 03-Mar-2026").txns).toHaveLength(0);
+    expect(parseAlerts("Credit Alert - NGN50,000.00 from TOLU on 03-Mar-2026").txns.map((t) => t.amount)).toEqual([50_000]);
+  });
+
+  it("refuses an absurd alert amount and never shows ₦1000bn", () => {
+    const p = parseAlerts("Acct:01**89 Amt:NGN999,999,999,999.00 CR Desc:TRF FROM X Date:03-Mar-2026");
+    expect(p.txns).toHaveLength(0);
+    expect(p.warnings.join(" ")).toMatch(/We skipped 1 line we couldn't read/);
+    expect(nairaShort(999_999_999_999)).toBe("₦1tn");
   });
 });

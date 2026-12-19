@@ -526,8 +526,11 @@ function stripPromo(b: string): string {
   return PROMO_RES.reduce((acc, re) => acc.replace(re, " "), b).replace(/\s+/g, " ").trim();
 }
 
+/** "Avl Bal NGN1,350,000.00", "Bal: ₦120,450" anywhere in an alert's text. */
+const BALANCE_IN_TEXT = /\b(?:av(?:ai)?l(?:able)?\.?\s*|a\/?|ledger\s*|cleared\s*|new\s*|closing\s*)?bal(?:ance)?\.?\s*:?\s*(?:NGN|₦|N)?\s*[\d,]+(?:\.\d{1,2})?(?:\s*(?:CR|DR))?/gi;
+
 /** "Avail Bal: NGN120,450.00" is part of the alert above it, never the start of a new one. */
-const BALANCE_LINE = /^(?:avail(?:able)?\.?\s*bal(?:ance)?|a\/?bal|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|new\s*bal(?:ance)?)\b/i;
+const BALANCE_LINE = /^(?:av(?:ai)?l(?:able)?\.?\s*bal(?:ance)?|a\/?bal|ledger\s*bal(?:ance)?|cleared\s*bal(?:ance)?|bal(?:ance)?|new\s*bal(?:ance)?)\b/i;
 
 const HAS_AMOUNT =
   /(?:amt|amount)\s*:?\s*(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N(?=\s*\d))?\s*[\d,]+|(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|\bN(?=\s*\d))\s?[\d,]+|\b\d{1,3}(?:,\d{3})+(?:\.\d{2})?\b/i;
@@ -579,6 +582,7 @@ export function parseAlerts(text: string): ParseResult {
   if (duplicates) warnings.push(duplicates === 1 ? "We skipped 1 alert you pasted twice." : `We skipped ${duplicates} alerts you pasted twice.`);
   let skippedDebits = 0;
   let debitAlerts = 0;
+  let tooBig = 0;
   let txns: Txn[] = [];
   const outflows: Txn[] = [];
   blocks.forEach((b, i) => {
@@ -595,13 +599,24 @@ export function parseAlerts(text: string): ParseResult {
     const amtByNum = !amtByLabel && !amtByCur ? b.match(/\b(\d{1,3}(?:,\d{3})+(?:\.\d{2})?)(?:\s*(NGN|USD|GBP|EUR)\b)?/i) : null;
     const rawAmount = amtByLabel?.[2] ?? amtByCur?.[2] ?? amtByNum?.[1] ?? null;
     const lineCurrency = currencyCode(amtByLabel?.[1] ?? amtByLabel?.[3] ?? amtByCur?.[1] ?? amtByNum?.[2]);
-    const amount = rawAmount ? parseAmount(rawAmount) : null;
+    // "N-5,000" or "-₦5,000" is money out, whatever words sit around it.
+    const signedOut = rawAmount ? new RegExp(String.raw`(?:(?:^|[\s:(])[-−](?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|N)?|(?:NGN|USD|GBP|EUR|US\$|₦|\$|£|€|\bN)\s?[-−])\s?` + rawAmount.replace(/[.$]/g, "\\$&"), "i").test(b) : false;
+    const parsedAmount = rawAmount ? parseAmount(rawAmount) : null;
+    const amount = parsedAmount != null && parsedAmount > MAX_LINE_AMOUNT ? null : parsedAmount;
+    if (parsedAmount != null && parsedAmount > MAX_LINE_AMOUNT) tooBig++;
     const descMatch = b.match(DESC_RE) ?? b.match(isCredit ? FROM_RE : TO_RE);
     // No description label and no "from": drop the label:value pairs (Acct, Amt, Bal, Date…) and keep what is left.
     const leftover = b.replace(LABEL_VALUE_RE, " ").replace(/\s+/g, " ").trim();
-    const narration = (descMatch ? descMatch[1] : leftover || "(no description)").replace(/\s+/g, " ").replace(/[\s.,;:|-]+$/, "").trim().slice(0, 120);
+    const narration =
+      (descMatch ? descMatch[1] : leftover || "(no description)")
+        // A balance written without a colon ("Avl Bal NGN1,350,000.00") is not part of what the money was for.
+        .replace(BALANCE_IN_TEXT, " ")
+        .replace(/\s+/g, " ")
+        .replace(/[\s.,;:|-]+$/, "")
+        .trim()
+        .slice(0, 120) || "(no description)";
     const date = parseDate(b) ?? "";
-    if (!isCredit || amount == null || amount <= 0) {
+    if (!isCredit || signedOut || amount == null || amount <= 0) {
       if (amount != null) {
         skippedDebits++;
         if (dr >= 0) debitAlerts++;
@@ -617,6 +632,7 @@ export function parseAlerts(text: string): ParseResult {
   const withAmount = blocks.filter((b) => HAS_AMOUNT.test(b)).length;
   const read = txns.length + debitAlerts;
   if (withAmount > read) warnings.push(`We read ${read} of ${withAmount} alerts. Check the others look like bank alerts.`);
+  if (tooBig) warnings.push(skippedNote(tooBig, null));
   if (!txns.length) warnings.push("We couldn't find any credit alerts in that text.");
   txns = focusTaxYear(txns, warnings);
   const kept = outflowsInYear(outflows);

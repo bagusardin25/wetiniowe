@@ -24,7 +24,7 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 4. Read the tax receipt: inflow vs income, 2026 tax, **Old law (PITA) vs 2026 law (NTA 2025)** comparison, what to set aside each month until 31 March, when your tax-free ₦800k ran out, what the "every transfer is taxed" myth would have cost, and a printable **Self-Assessment Computation Sheet**.
 5. For two accounts at once, go to **Use my own statement → Two accounts, one person**. This loads Tolu's GTBank-style PDF and Kuda-style CSV, and the transfers between them are matched.
 6. Try to break it: type any narration into **Try to fool the sorter** on the home page. It is stamped live by the same rules, shows exactly what the AI would see after names and numbers are removed, and can ask the AI about an unclear line.
-7. To run it locally: `npm install && npm run verify` (lint, typecheck, 902 unit tests, production build).
+7. To run it locally: `npm install && npm run verify` (lint, typecheck, 913 unit tests, production build).
 
 ## Screenshots
 
