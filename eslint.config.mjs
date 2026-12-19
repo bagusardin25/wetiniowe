@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored, minified pdf.js worker copied in by scripts/copy-pdf-worker.mjs.
     "public/**",
+    // Local demo-video workspace (not in git): footage, a recording browser profile, renders.
+    "demo-video/**",
   ]),
 ]);
 
