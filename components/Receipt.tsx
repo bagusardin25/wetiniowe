@@ -406,7 +406,7 @@ export default function Receipt({
         className="mb-4 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-receipt px-4 py-3 text-left shadow-[0_4px_0_0_var(--color-ink)] lg:mb-6 lg:px-6 lg:py-4"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-xs tracking-wide whitespace-nowrap text-ink-3 uppercase sm:text-xs sm:tracking-widest">
+          <span className="block font-mono text-xs leading-snug tracking-wide text-ink-3 uppercase sm:tracking-widest sm:whitespace-nowrap">
             {credits > 0 ? t("Estimated left to pay for {year}", { year: TAX_YEAR }) : t("Estimated tax for {year}", { year: TAX_YEAR })}
           </span>
           <span className="block font-display text-2xl font-extrabold tabular-nums lg:text-3xl">{naira(e.toPay)}</span>
