@@ -119,6 +119,9 @@ export default function Home({
           <a href="#myths" className="hidden rounded-lg px-3 py-2 text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-block">
             {t("Myths")}
           </a>
+          <Link href="/judges" className="hidden rounded-lg px-3 py-2 text-ink-2 hover:bg-paper-2 hover:text-ink md:inline-block">
+            {t("Judges' tour")}
+          </Link>
           <span className="hidden rounded-full border-2 border-ink/15 bg-receipt px-3 py-1 font-mono text-xs uppercase tracking-wider text-ink-2 lg:inline-block">
             {t("2026 tax · free")}
           </span>

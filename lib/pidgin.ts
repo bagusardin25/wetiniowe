@@ -707,6 +707,7 @@ export const PIDGIN: Record<string, string> = {
   "We read the first {read} of {pages} pages. Add the rest as a second statement (a shorter period) so nothing is missed.":
     "We read the first {read} of {pages} pages. Add the rest as second statement (shorter period) so nothing go miss.",
   "AI is off: {n} unclear lines wait for you": "AI dey off: {n} lines wey no clear dey wait for you",
+  "Judges' tour": "Judges' tour",
   "Try to fool the sorter": "Try deceive the sorter",
   "Type any narration from a bank alert. The same rules the app uses stamp it as you type.": "Type any narration from bank alert. The same rules wey the app dey use go stamp am as you dey type.",
   "Bank narration": "Bank narration",
