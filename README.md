@@ -28,24 +28,25 @@ Since the new tax law took effect on 1 January 2026, many Nigerians believe ever
 
 ## Screenshots
 
-Taken from the live app on 17 Dec 2026, using the fictional sample statements.
+Taken on 19 Dec 2026 from the production build of this version, using the fictional sample statements.
 
 **On a phone** (most people will open it from a link on X or WhatsApp)
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/mobile-home.png" alt="Phone: landing page with the deadline countdown, the headline and sample statements" width="250"><br><sub><b>Start</b>: 104 days to file, try a sample in one tap</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/mobile-home.png" alt="Phone: landing page with the deadline countdown, the headline and sample statements" width="250"><br><sub><b>Start</b>: 102 days to file, try a sample in one tap</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/mobile-sorting-machine.png" alt="Phone: the sorting machine stamping real narrations as income or not income, with live counts" width="250"><br><sub><b>Sorting machine</b>: real lines stamped, with the real counts</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/mobile-sort.png" alt="Phone: sorted list with came in ₦15.4m, counts as income ₦11.2m and an Ask me line" width="250"><br><sub><b>Sort</b>: ₦15.4m came in, ₦11.2m counts; tap to change any stamp</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/mobile-reliefs.png" alt="Phone: reliefs found in money out — rent and work subscriptions, ₦490,000 off taxable income" width="250"><br><sub><b>Reliefs found</b> in money out: ₦490k off taxable income</sub></td>
-    <td align="center"><img src="docs/screenshots/mobile-receipt.png" alt="Phone: the answer first (₦1,713,840 tax for 2026, file by 31 March 2027), then the thermal-style receipt with a SORTED stamp" width="250"><br><sub><b>Tax receipt</b>: the answer first, then costs, reliefs, bands</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-receipt.png" alt="Phone: the answer first (₦1,713,840 estimated tax for 2026, file by 31 March 2027), then the thermal-style receipt" width="250"><br><sub><b>Tax receipt</b>: the estimate first, then costs, reliefs, bands</sub></td>
     <td align="center"><img src="docs/screenshots/mobile-working.png" alt="Phone: The working — a waterfall from ₦15.4m in to ₦10.7m taxable, the 2026 bands drawn as blocks, each band as amount × rate = tax, and every deduction with the statement lines it came from" width="250"><br><sub><b>The working</b>: money in → taxable income, each band × rate, each deduction and its source</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/mobile-timeline.png" alt="Phone: chart of income through the year showing the tax-free ₦800k ran out on 4 Feb, and a what-if slider" width="250"><br><sub><b>Your year</b>: when the tax-free ₦800k ran out, plus what-if</sub></td>
-    <td align="center" colspan="2"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-sort-pidgin.png" alt="Phone: the sort screen in Nigerian Pidgin — 'Sort wetin enter', 'Na income', 'No be income'" width="250"><br><sub><b>Pidgin</b>: one tap, every screen. "Sort wetin enter", "Na income", "No be income"</sub></td>
+    <td align="center"><img src="docs/screenshots/mobile-try.png" alt="Phone: 'Try to fool the sorter' with UPKEEP FROM MY CLIENT stamped Ask me, the reason, and exactly what the AI would see" width="250"><br><sub><b>Try to fool the sorter</b>: any narration, stamped live, with what the AI would see</sub></td>
   </tr>
 </table>
 
@@ -55,6 +56,10 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
   <tr>
     <td width="50%"><img src="docs/screenshots/desktop-sort.png" alt="Desktop: GTBank and Kuda statements sorted together, 2 transfers between own accounts matched" width="100%"><br><sub><b>Two accounts</b>: GTBank + Kuda, transfers between them matched and not counted twice</sub></td>
     <td width="50%"><img src="docs/screenshots/desktop-receipt.png" alt="Desktop: the answer card above the receipt, with the filing sheet, share and reminder buttons and the 31 March checklist with the Kwara revenue service portal beside it" width="100%"><br><sub><b>Receipt</b>: the answer, the filing sheet, and the 31 March checklist with the state portal</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop-judges.png" alt="Desktop: the judges' tour page — WetinIOwe in two minutes, with timed steps that open the app at each screen" width="100%"><br><sub><b>For judges</b>: <a href="https://wetiniowe.vercel.app/judges">/judges</a>, the two-minute route with a link to each screen</sub></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
@@ -86,7 +91,7 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 
 **Applies the 2026 law — and compares it to the old law**
 - Bands from 0% on the first ₦800,000 up to 25% (Nigeria Tax Act 2025, Fourth Schedule).
-- Side-by-side **Old law (PITA / Finance Act 2020 CRA) vs 2026 law (NTA 2025)** comparison on the receipt showing the exact naira saved (or added).
+- Side-by-side **Old law (PITA / Finance Act 2020 CRA) vs 2026 law (NTA 2025)** comparison on the receipt showing the exact naira saved (or added), including the old law's 1% minimum tax.
 - Salary-only income at or under the ₦70,000-a-month minimum wage is exempt.
 - All 36 states and the FCT, with official e-filing portal links for 12 State IRS offices (each one opened on 17 Dec 2026).
 
@@ -99,6 +104,7 @@ Taken from the live app on 17 Dec 2026, using the fictional sample statements.
 - Full English and Nigerian Pidgin toggle across every screen, including `/privacy`, upload errors and the AI's own explanations (605 tested UI strings). The computation sheet stays in formal English for the tax office.
 - On a phone the receipt starts with the answer (tax for 2026, file by 31 March, what to do); the timeline, what-if and old-vs-new law fold into "More about your year".
 - Every receipt says who sorted the lines: the rules, the AI or you.
+- The receipt says "estimated" where the figure is, and a short glossary explains every tax word on the page (relief, band, PAYE, WHT, RSA, NHF, CRA…).
 - **The working, under every receipt:** a waterfall from money in to taxable income, the 2026 bands drawn as blocks (width = income in the band, height = its rate, so each block's area is the tax), each band as "₦X × rate = tax", PAYE and WHT credits, and every deduction with the statement lines it came from and its section of the Act.
 - Rent paid one, two or three years upfront: relief is on one year's share.
 - Installable: "Add to Home screen" gives it its own icon (no service worker, so nobody is ever shown an old version).
