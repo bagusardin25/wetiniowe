@@ -42,6 +42,7 @@ export const PIDGIN: Record<string, string> = {
   "You already added this statement.": "You don add this statement before.",
   "Reading…": "E dey read…",
   "Choose or drop your statement": "Pick or drop your statement",
+  "14 Nigerian bank & wallet layouts tested": "We don test 14 Nigerian bank & wallet formats",
   "How do I get my statement?": "How I go take get my statement?",
   "A second, smaller sample for Tolu (not the one on the home page): a GTBank-style PDF + Kuda-style CSV. See the money moved between them matched, and rent, pension and work costs found.":
     "Another Tolu sample, smaller (no be the one for home page): GTBank-style PDF + Kuda-style CSV. See as the money wey move between them match, and as rent, pension and work costs show.",
