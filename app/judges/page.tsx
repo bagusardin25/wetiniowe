@@ -118,6 +118,12 @@ export default function JudgesPage() {
         in the browser, sorts what came in into income, not income and &quot;ask me&quot;, and prints a 2026 tax estimate with the steps to file by 31
         March 2027.
       </p>
+      <p className="mt-4 rounded-2xl border-2 border-ink/10 bg-receipt px-4 py-3 text-ink-2">
+        <span className="font-semibold text-ink">Tolu</span> (fictional, Ilorin) saw ₦15.4m come in during 2026 and feared tax on every naira:{" "}
+        <span className="font-semibold text-ink tabular-nums">₦2,565,090</span>. Only ₦11.2m is income, so the bill is{" "}
+        <span className="font-bold text-naira-2 tabular-nums">₦1,713,840</span>,{" "}
+        <strong className="rounded-sm bg-marker px-1 whitespace-nowrap text-ink">₦851,250 less</strong> than the myth.
+      </p>
       <div className="mt-4 flex flex-wrap gap-2.5">
         <a href={VIDEO} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl border-2 border-ink bg-receipt px-4 text-sm font-semibold shadow-[0_3px_0_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 active:translate-y-px">
           Watch the 1:34 demo on X →

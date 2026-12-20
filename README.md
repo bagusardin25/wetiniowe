@@ -5,7 +5,7 @@
 [![Live demo](https://img.shields.io/badge/live-wetiniowe.vercel.app-16130f.svg)](https://wetiniowe.vercel.app)
 [![Tests](https://img.shields.io/badge/tests-914%20passing-0e6b3f.svg)](#run-locally)
 
-> **Your inflow no be your income.**
+> **Your inflow no be your income.** Tolu, a fictional designer in Ilorin, saw ₦15.4m come in during 2026 and feared tax on every naira: ₦2,565,090. Only ₦11.2m is income, so the bill is **₦1,713,840**, which is **₦851,250 less** than the myth.
 > - **Problem:** Since Nigeria's Tax Act 2025 took effect on 1 Jan 2026, freelancers and traders fear every bank transfer will be taxed — and their first return is due **31 March 2027**.
 > - **Solution:** Reads Nigerian bank statements in your browser (PDF, Excel, CSV or pasted alerts), stamps every inflow **Income / Not income / Ask me**, finds rent & work reliefs in money out, and prints a 2026 tax receipt + A4 filing sheet.
 > - **Real AI, names removed first:** Deterministic rules handle obvious lines; **Claude Haiku 5.5** classifies unclear lines after names, account numbers, phones and addresses are redacted in the browser (and again on the server).
