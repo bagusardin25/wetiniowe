@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import NigeriaBackdrop from "@/components/NigeriaBackdrop";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -45,7 +46,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bricolage.variable} ${geist.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full text-ink">{children}</body>
+      <body className="min-h-full text-ink">
+        <NigeriaBackdrop />
+        <div className="relative z-10">{children}</div>
+      </body>
     </html>
   );
 }
