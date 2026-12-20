@@ -1,14 +1,22 @@
+import { ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import NarrationTry from "@/components/NarrationTry";
 
 export const metadata: Metadata = {
   title: "For judges · WetinIOwe",
-  description: "WetinIOwe in two minutes: what to click, where to look for each criterion, and what is real or sample data.",
+  description: "WetinIOwe in 90 seconds: what to click, where to look for each criterion, and what is real or sample data.",
 };
 
 const REPO = "https://github.com/bagusardin25/wetiniowe";
 const VIDEO = "https://x.com/ArdinPrayoga/status/2134328847491592356";
+
+const PROOF_STATS: readonly [string, string][] = [
+  ["914 tests", "npm run verify + CI"],
+  ["14 banks", "NG layouts & 12 alerts"],
+  ["Live Claude", "names & numbers removed"],
+  ["0 uploads", "100% in-browser engine"],
+];
 
 const TOUR: { time: string; title: string; href?: string; cta?: string; body: string }[] = [
   {
@@ -19,28 +27,28 @@ const TOUR: { time: string; title: string; href?: string; cta?: string; body: st
     body: "A fictional Ilorin designer paid through Upwork, clients and family. Watch the sorting machine stamp 53 inflows: the rules decide most, the unclear ones go to Claude with names and numbers removed.",
   },
   {
-    time: "0:30",
+    time: "0:20",
     title: "Sort what came in",
     href: "/?demo=tolu",
     cta: "Open the sort",
     body: "Tap an amber \"Ask me\" line and answer it. Switch to \"By sender\" to stamp a whole sender at once. The \"AI picks\" filter shows every line the AI decided, each with its reason.",
   },
   {
-    time: "0:50",
+    time: "0:40",
     title: "Rent and reliefs, found for you",
     href: "/?demo=tolu&step=details",
     cta: "Jump to reliefs",
     body: "The ₦650,000 rent to Adewale Properties was found in the money that went out, so the 20% rent relief (₦130,000) is already filled in. Untick anything that isn't yours.",
   },
   {
-    time: "1:10",
+    time: "1:00",
     title: "The receipt, answer first",
     href: "/?demo=tolu&step=receipt",
     cta: "Jump to the receipt",
     body: "₦1,713,840 estimated tax for 2026, due by 31 March 2027. Below it, \"The working\" shows every step from ₦15.4m in to the tax, each relief with the statement line it came from and the section of the Act. Taxing every naira that came in would have cost Tolu ₦851,250 more; the old law (PITA) ₦107,216 more.",
   },
   {
-    time: "1:40",
+    time: "1:15",
     title: "Try to break it",
     body: "Type any narration into the box below (it is also on the home page) and watch it stamp live, with exactly what the AI would see. Or use \"Use my own statement\" with a fictional bank PDF (the GTBank one is locked: password 2026). Switch to Pidgin at the top right.",
   },
@@ -62,7 +70,7 @@ const CRITERIA: { name: string; points: string[] }[] = [
       "Real parsers in the browser: PDF (with passwords), Excel, CSV and pasted SMS alerts; 14 statement layouts and 12 alert formats under test.",
       "Real tax engine: NTA 2025 bands and reliefs, PAYE and WHT credits, crypto gains, the old law for comparison.",
       "Real AI: Claude Haiku 5.5 behind /api/classify, only for lines the rules can't decide.",
-      "913 automated tests run by one command, npm run verify (lint, types, tests, production build).",
+      "914 automated tests run by one command, npm run verify (lint, types, tests, production build).",
     ],
   },
   {
@@ -96,23 +104,50 @@ const REAL: [string, string][] = [
 export default function JudgesPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6">
-      <Link href="/" className="font-display text-lg font-extrabold">
+      <Link href="/" className="inline-flex items-center gap-2 font-display text-lg font-extrabold">
+        <span className="relative grid size-8 place-items-center overflow-hidden rounded-lg bg-ink text-receipt">
+          <ReceiptText className="size-4 -translate-y-0.5" aria-hidden />
+          <span aria-hidden className="ng-flag-bar absolute inset-x-0 bottom-0 h-1" />
+        </span>
         WetinIOwe
       </Link>
       <p className="mt-6 font-mono text-xs tracking-widest text-ink-3 uppercase">For judges · Zura Hack: Beta Edition</p>
-      <h1 className="mt-1 font-display text-3xl leading-tight font-extrabold sm:text-4xl">WetinIOwe in two minutes</h1>
+      <h1 className="mt-1 font-display text-3xl leading-tight font-extrabold sm:text-4xl">WetinIOwe in 90 seconds</h1>
       <p className="mt-3 text-ink-2">
         Nigeria&apos;s new tax law started on 1 January 2026, and many people fear every transfer will now be taxed. WetinIOwe reads a bank statement
         in the browser, sorts what came in into income, not income and &quot;ask me&quot;, and prints a 2026 tax estimate with the steps to file by 31
         March 2027.
       </p>
-      <a href={VIDEO} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-10 items-center rounded-xl border-2 border-ink px-4 text-sm font-semibold hover:bg-paper-2">
-        Watch the 1:34 demo on X →
-      </a>
+      <p className="mt-4 rounded-2xl border-2 border-ink/10 bg-receipt px-4 py-3 text-ink-2">
+        <span className="font-semibold text-ink">Tolu</span> (fictional, Ilorin) saw ₦15.4m come in during 2026 and feared tax on every naira:{" "}
+        <span className="font-semibold text-ink tabular-nums">₦2,565,090</span>. Only ₦11.2m is income, so the bill is{" "}
+        <span className="font-bold text-naira-2 tabular-nums">₦1,713,840</span>,{" "}
+        <strong className="rounded-sm bg-marker px-1 whitespace-nowrap text-ink">₦851,250 less</strong> than the myth.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        <a href={VIDEO} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-xl border-2 border-ink bg-receipt px-4 text-sm font-semibold shadow-[0_3px_0_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 active:translate-y-px">
+          Watch the 1:34 demo on X →
+        </a>
+        {/* Full page load so WetinApp reads ?demo=tolu on initial mount. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/?demo=tolu" className="inline-flex min-h-11 items-center rounded-xl bg-naira px-4 text-sm font-semibold text-white shadow-[0_3px_0_0_var(--color-naira-2)] hover:bg-naira-2">
+          Try Tolu&apos;s live demo →
+        </a>
+      </div>
+
+      <dl className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {PROOF_STATS.map(([value, label]) => (
+          <div key={value} className="rounded-2xl border-2 border-ink/10 bg-receipt p-3 text-center">
+            <dt className="sr-only">{label}</dt>
+            <dd className="font-mono text-base font-bold text-naira-2">{value}</dd>
+            <dd className="mt-0.5 text-xs text-ink-3">{label}</dd>
+          </div>
+        ))}
+      </dl>
 
       <section aria-labelledby="tour" className="mt-8">
         <h2 id="tour" className="font-display text-xl font-bold">
-          The route
+          Self-guided route (90 seconds)
         </h2>
         <ol className="mt-3 space-y-3">
           {TOUR.map((s) => (

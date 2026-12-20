@@ -19,6 +19,13 @@ import { Button, SampleTag } from "./ui";
 
 const noop = () => () => {};
 
+/** City-stamped emblem colours for the three fictional Nigerian personas. */
+const CITY_STAMP: Record<string, { code: string; ring: string }> = {
+  tolu: { code: "ILR", ring: "border-naira/45 bg-naira-soft text-naira-2" },
+  chidi: { code: "LOS", ring: "border-amber/45 bg-marker/45 text-ink" },
+  amaka: { code: "ABV", ring: "border-stamp/35 bg-stamp-soft text-stamp" },
+};
+
 function useDaysLeft(): number | null {
   return useSyncExternalStore(noop, () => daysUntilDeadline(), () => null);
 }
@@ -107,8 +114,9 @@ export default function Home({
     <div>
       <header className="drop-in flex items-center justify-between gap-3 py-5">
         <div className="flex items-center gap-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-ink text-receipt">
-            <ReceiptText className="size-5" aria-hidden />
+          <span className="relative grid size-9 place-items-center overflow-hidden rounded-lg bg-ink text-receipt">
+            <ReceiptText className="size-5 -translate-y-0.5" aria-hidden />
+            <span aria-hidden className="ng-flag-bar absolute inset-x-0 bottom-0 h-1" />
           </span>
           <span className="font-display text-xl font-extrabold tracking-tight">WetinIOwe</span>
         </div>
@@ -214,8 +222,15 @@ export default function Home({
                   onClick={() => onSample(personaParse(p), { kind: "sample", persona: p }, p.details)}
                   className="group flex w-full cursor-pointer items-center gap-4 rounded-2xl border-2 border-ink bg-receipt p-4 text-left shadow-[0_4px_0_0_var(--color-ink)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-1 active:shadow-none"
                 >
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-naira-soft font-display text-xl font-extrabold text-naira-2">
-                    {p.name[0]}
+                  <span
+                    className={`flex size-12 shrink-0 flex-col items-center justify-center rounded-full border-2 border-dashed leading-none ${
+                      CITY_STAMP[p.id]?.ring ?? "border-naira/45 bg-naira-soft text-naira-2"
+                    }`}
+                  >
+                    <span className="font-display text-lg font-extrabold">{p.name[0]}</span>
+                    <span className="mt-0.5 font-mono text-[9px] font-bold tracking-wider uppercase opacity-80">
+                      {CITY_STAMP[p.id]?.code ?? "NG"}
+                    </span>
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">
@@ -326,7 +341,10 @@ export default function Home({
             </li>
           </ul>
         </div>
-        <p className="mt-6 font-mono text-xs uppercase tracking-wider">{t("Built for Zura Hack: Beta Edition")}</p>
+        <p className="mt-6 flex items-center gap-2.5 font-mono text-xs uppercase tracking-wider">
+          <span aria-hidden className="ng-flag-bar inline-block h-2 w-6 rounded-xs border border-ink/15" />
+          {t("Built for Zura Hack: Beta Edition")}
+        </p>
       </Reveal>
     </div>
   );

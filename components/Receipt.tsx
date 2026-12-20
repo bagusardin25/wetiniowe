@@ -144,6 +144,7 @@ function LawCompare({
   diff,
   who,
   t,
+  headingId = "law-compare",
 }: {
   oldLaw: OldLawTaxResult;
   realTax: number;
@@ -151,6 +152,7 @@ function LawCompare({
   diff: number;
   who: string;
   t: T;
+  headingId?: string;
 }) {
   if (oldLaw.grossIncome <= 0) return null;
   const saves = diff > 0;
@@ -167,12 +169,12 @@ function LawCompare({
       : t("Same tax under the old and new laws");
 
   return (
-    <Reveal as="section" i={1} aria-labelledby="law-compare" className="rounded-2xl border-2 border-ink/10 bg-receipt p-5">
+    <Reveal as="section" i={1} aria-labelledby={headingId} className="rounded-2xl border-2 border-ink/10 bg-receipt p-5">
       <p className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-ink-3">
         <Scale className="size-3.5" aria-hidden />
         {t("Old law (PITA) vs 2026 law (NTA 2025)")}
       </p>
-      <h2 id="law-compare" className="mt-1 font-display text-xl leading-tight font-extrabold">
+      <h2 id={headingId} className="mt-1 font-display text-xl leading-tight font-extrabold">
         {headline}
       </h2>
       <dl className="mt-4 grid grid-cols-2 gap-2.5">
@@ -425,6 +427,7 @@ export default function Receipt({
           <div className="receipt-shadow -mt-2">
             <article aria-label="Tax receipt" className="receipt animate-print relative px-5 pt-9 pb-9 font-mono text-[0.82rem] leading-relaxed sm:px-7">
               <header className="receipt-line text-center" style={delayStyle(80)}>
+                <div aria-hidden className="ng-flag-bar mx-auto mb-2.5 h-1.5 w-14 rounded-full border border-ink/15" />
                 <p className="font-display text-2xl font-extrabold tracking-tight">WetinIOwe</p>
                 <p className="text-xs uppercase tracking-widest">{t("Personal income tax · estimate")}</p>
                 <p className="text-xs text-ink-2">{t("Year of assessment {year} · Nigeria Tax Act 2025", { year: TAX_YEAR })}</p>
@@ -577,9 +580,12 @@ export default function Receipt({
           <div className="mt-6">
             <TaxBreakdown e={e} details={details} found={found} foundOff={foundOff} t={t} />
           </div>
-          {/* Under The working, whose words it explains; on laptops it also evens out the two columns. */}
+          {/* Under The working, whose words it explains; on laptops LawCompare also balances both columns. */}
           <div className="mt-6">
             <Glossary t={t} />
+          </div>
+          <div className="mt-6 hidden lg:block">
+            <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} headingId="law-compare-desktop" />
           </div>
         </div>
 
@@ -701,7 +707,9 @@ export default function Receipt({
                 t={t}
               />
               <WhatIf details={details} grossIncome={e.grossIncome} tax={r.totalTax} credits={credits} today={today} t={t} />
-              <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
+              <div className="lg:hidden">
+                <LawCompare oldLaw={e.oldLaw} realTax={r.totalTax} realRate={r.effectiveRate} diff={e.lawDiff} who={who} t={t} />
+              </div>
             </div>
           </section>
           <Reveal as="div" i={2}>

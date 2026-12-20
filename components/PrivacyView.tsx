@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { LangToggle, useHtmlLang, useT } from "./i18n";
 
@@ -36,8 +37,12 @@ export default function PrivacyView() {
   return (
     <main className="mx-auto w-full max-w-[40rem] px-4 py-10 sm:px-6">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/" className="text-sm font-semibold text-ink-2 underline underline-offset-4 hover:text-ink">
-          ← WetinIOwe
+        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-ink-2 hover:text-ink">
+          <span className="relative grid size-7 place-items-center overflow-hidden rounded-md bg-ink text-receipt">
+            <ReceiptText className="size-3.5 -translate-y-0.5" aria-hidden />
+            <span aria-hidden className="ng-flag-bar absolute inset-x-0 bottom-0 h-0.5" />
+          </span>
+          <span className="underline underline-offset-4">← WetinIOwe</span>
         </Link>
         <LangToggle compact />
       </div>
